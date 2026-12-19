@@ -1,0 +1,37 @@
+{
+  "version": 2,
+  "buildCommand": "npm run build",
+  "git": {
+    "deploymentEnabled": {
+      "codex/preopening-stabilization": false,
+      "codex/local-chain-lots": false,
+      "codex/fix-pos-hidden-lot-field": false,
+      "codex/separate-extra-inventory": false,
+      "codex/web-push-notifications": false,
+      "codex/release-update-notice": false,
+      "codex/fix-pos-search-spacing": false,
+      "codex/pos-product-counter": false,
+      "codex/fix-supplier-email-edit": false,
+      "codex/fix-cash-outflow-labels": false,
+      "codex/fix-purchase-product-name": false,
+      "codex/fix-purchase-save-status": false,
+      "codex/fix-production-purchase-grams": false,
+      "codex/fix-product-category-correction": false,
+      "codex/fix-mongo-read-timeouts": false,
+      "codex/lazy-audit-and-branding": false,
+      "codex/fix-lazy-audit-projection": false,
+      "codex/fix-purchase-save-transfer": false,
+      "codex/fix-persistent-release-notice": false,
+      "codex/local-scrap-gold": false,
+      "codex/release-glass-scrap": false
+    }
+  },
+  "headers": [
+    {"source":"/","headers":[{"key":"Cache-Control","value":"no-store"}]},
+    {"source":"/index.html","headers":[{"key":"Cache-Control","value":"no-store"}]},
+    {"source":"/push-sw.js","headers":[{"key":"Cache-Control","value":"no-cache"},{"key":"Service-Worker-Allowed","value":"/"}]}
+  ],
+  "rewrites": [
+    { "source": "/api/(.*)", "destination": "/api/index.js" }
+  ]
+}

@@ -1,0 +1,1313 @@
+{
+  "store": {
+    "name": "Mi Joyería",
+    "slogan": "Oro 18k",
+    "legalName": "Mi Joyería",
+    "taxId": "900000000-0",
+    "currency": "$",
+    "phone": "300 000 0000",
+    "email": "contacto@mijoyeria.com",
+    "address": "Dirección de la tienda",
+    "addressExtra": "Sede Principal",
+    "cashier": "Super Administrador",
+    "shiftStatus": "Cerrado",
+    "shiftStartTime": "08:00 AM",
+    "cashInBox": 174500000,
+    "taxRate": 0,
+    "branding": {
+      "appName": "MI JOYERÍA",
+      "appBadge": "POS",
+      "logoUrl": "",
+      "primaryColor": "#0284c7",
+      "secondaryColor": "#0d9488",
+      "fontHeading": "Inter",
+      "fontBody": "Outfit"
+    },
+    "metalRates": {
+      "oro18k": 580000,
+      "oro14k": 510000,
+      "plata925": 38000
+    }
+  },
+  "kpis": {
+    "salesToday": 4500000,
+    "salesTrend": "0%",
+    "transactionsToday": 1,
+    "txTrend": "0%",
+    "inventoryValue": 78698300,
+    "avgCostPerGram": 387124,
+    "avgCostGrams": 198.02,
+    "skusCount": 6,
+    "totalGrams": 198.02,
+    "netMargin": "0%",
+    "marginTrend": "0%",
+    "totalCustomers": 0,
+    "totalSuppliers": 0,
+    "activeServices": 0,
+    "totalAssetsValue": 0,
+    "generalInventoryValue": 78698300,
+    "extrasInventoryValue": 0,
+    "generalSkusCount": 6,
+    "extrasByCategory": []
+  },
+  "users": [
+    {
+      "id": "USR-001",
+      "name": "Super Administrador",
+      "email": "admin@mijoyeria.com",
+      "role": "Super Admin",
+      "status": "Active",
+      "customPermissions": [
+        "*"
+      ],
+      "passwordHash": "aaf2abd15605a66a5ef06cbe4ea2d5ed:037d2f1c2845fef7b6a3b7c84e82fa6b91d19c5f9c16eb3e4e4e0f25ef5b6c3eef57932c58ac78d254dab4ba14476f3ef37b39fa74f22d7d8813d29355c83b40"
+    }
+  ],
+  "customers": [
+    {
+      "id": "CUS-01",
+      "name": "Camila Andrea Restrepo",
+      "docType": "CC",
+      "doc": "1037654321",
+      "phone": "300 412 9087",
+      "email": "camila.restrepo@correo.com",
+      "totalSpent": 0,
+      "allowedPaymentMethods": [
+        "Efectivo",
+        "Transferencia",
+        "Crédito",
+        "Plan Separe"
+      ],
+      "document": "",
+      "address": ""
+    },
+    {
+      "id": "CUS-02",
+      "name": "Juan Pablo Gómez",
+      "docType": "CC",
+      "doc": "1017234890",
+      "phone": "311 890 2314",
+      "email": "jpgomez@correo.com",
+      "totalSpent": 0,
+      "allowedPaymentMethods": [
+        "Efectivo",
+        "Transferencia",
+        "Crédito",
+        "Plan Separe"
+      ],
+      "document": "",
+      "address": ""
+    },
+    {
+      "id": "CUS-03",
+      "name": "Valentina Montoya",
+      "docType": "CC",
+      "doc": "1152445981",
+      "phone": "320 554 7711",
+      "email": "valen.montoya@correo.com",
+      "totalSpent": 0,
+      "allowedPaymentMethods": [
+        "Efectivo",
+        "Transferencia",
+        "Crédito",
+        "Plan Separe"
+      ],
+      "document": "",
+      "address": ""
+    },
+    {
+      "id": "CUS-04",
+      "name": "Carlos Andrés Mejía",
+      "docType": "CC",
+      "doc": "71789234",
+      "phone": "315 332 1098",
+      "email": "cmejia@correo.com",
+      "totalSpent": 0,
+      "allowedPaymentMethods": [
+        "Efectivo",
+        "Transferencia",
+        "Crédito",
+        "Plan Separe"
+      ],
+      "document": "",
+      "address": ""
+    }
+  ],
+  "suppliers": [
+    {
+      "id": "SUP-01",
+      "name": "Fundición Oro Antioquia S.A.S.",
+      "nit": "900451230-1",
+      "phone": "310 455 8890",
+      "city": "Medellín",
+      "balance": 0,
+      "docType": "NIT",
+      "address": "",
+      "status": "Active",
+      "accountType": "Ahorros",
+      "accountNumber": "",
+      "bank": "",
+      "creditBalance": 40000000
+    },
+    {
+      "id": "SUP-02",
+      "name": "Importadora Italiana Joyas Ltda.",
+      "nit": "811092341-4",
+      "phone": "314 780 1122",
+      "city": "Medellín",
+      "balance": 0,
+      "docType": "NIT",
+      "address": "",
+      "status": "Active",
+      "accountType": "Ahorros",
+      "accountNumber": "",
+      "bank": "",
+      "creditBalance": 0
+    },
+    {
+      "id": "SUP-03",
+      "name": "Taller Maestro Esmeraldas",
+      "nit": "901120445-2",
+      "phone": "301 667 3344",
+      "city": "Bogotá",
+      "balance": 0,
+      "docType": "NIT",
+      "address": "",
+      "status": "Active",
+      "accountType": "Ahorros",
+      "accountNumber": "",
+      "bank": "",
+      "creditBalance": 0
+    }
+  ],
+  "perfiles": [
+    {
+      "id": "PRF-01",
+      "name": "Super Admin",
+      "permissions": "Acceso total sin restricciones: Gestión Global, Usuarios, Ajustes, Inventario, Finanzas y POS",
+      "usersCount": 1,
+      "badgeColor": "#F59E0B",
+      "allowedModules": [
+        "*"
+      ]
+    },
+    {
+      "id": "PRF-62",
+      "name": "Gerente de Tienda Regional",
+      "permissions": "Acceso total a finanzas y reportes",
+      "usersCount": 0,
+      "allowedModules": [
+        "dashboard",
+        "pos",
+        "crm",
+        "clientes",
+        "proveedores",
+        "gastos",
+        "formas_pago",
+        "ventas",
+        "comprar",
+        "creditos_clientes",
+        "creditos_proveedores",
+        "productos",
+        "servicios",
+        "categorias",
+        "activos",
+        "reports",
+        "informes"
+      ]
+    },
+    {
+      "id": "PRF-02",
+      "name": "Supervisor de Tienda",
+      "permissions": "Gestión de POS, Ventas, Inventario y Modificación de Precios",
+      "usersCount": 0,
+      "badgeColor": "#6366F1",
+      "allowedModules": [
+        "dashboard",
+        "pos",
+        "crm",
+        "clientes",
+        "proveedores",
+        "gastos",
+        "formas_pago",
+        "ventas",
+        "comprar",
+        "creditos_clientes",
+        "creditos_proveedores",
+        "productos",
+        "servicios",
+        "categorias",
+        "activos",
+        "reports",
+        "informes"
+      ]
+    },
+    {
+      "id": "PRF-03",
+      "name": "Cajero",
+      "permissions": "Ventas en POS, Cobros, Apertura y Cierre de Caja Chica",
+      "usersCount": 0,
+      "badgeColor": "#10B981",
+      "allowedModules": [
+        "pos",
+        "clientes",
+        "cuadre_caja",
+        "ventas"
+      ]
+    },
+    {
+      "id": "PRF-04",
+      "name": "Contador / Auditor",
+      "permissions": "Acceso de lectura a Finanzas, Reportes, Balances e Informes",
+      "usersCount": 0,
+      "badgeColor": "#8B5CF6",
+      "allowedModules": [
+        "dashboard",
+        "gastos",
+        "formas_pago",
+        "ventas",
+        "creditos_clientes",
+        "creditos_proveedores",
+        "reports",
+        "informes",
+        "cuadre_caja"
+      ]
+    }
+  ],
+  "expenses": [],
+  "paymentMethods": [
+    {
+      "id": "PM-15",
+      "name": "plan separe",
+      "icon": "calendar",
+      "fee": "0%",
+      "active": true
+    },
+    {
+      "id": "PM-01",
+      "name": "Efectivo",
+      "icon": "cash",
+      "fee": "0%",
+      "active": true
+    },
+    {
+      "id": "PM-02",
+      "name": "Tarjeta Débito/Crédito",
+      "icon": "card",
+      "fee": "0.8%",
+      "active": true
+    },
+    {
+      "id": "PM-03",
+      "name": "Bizum / Pago QR",
+      "icon": "qr",
+      "fee": "0%",
+      "active": true
+    },
+    {
+      "id": "PM-04",
+      "name": "Crédito Cliente",
+      "icon": "credit",
+      "fee": "0%",
+      "active": true
+    },
+    {
+      "id": "PM-05",
+      "name": "Transferencia Bancaria",
+      "icon": "bank",
+      "fee": "0%",
+      "active": true
+    },
+    {
+      "id": "PM-06",
+      "name": "Pago Mixto",
+      "icon": "mixed",
+      "fee": "0%",
+      "active": true
+    }
+  ],
+  "purchases": [
+    {
+      "id": "OC-548c2c90-e521-4a0f-8853-57507187a8a5-2",
+      "date": "2026-12-18",
+      "isoDate": "2026-12-18",
+      "time": "05:40:03 p. m.",
+      "timestamp": 1797633603592,
+      "shiftId": "TURNO-001",
+      "cashier": "Super Administrador",
+      "operationId": "548c2c90-e521-4a0f-8853-57507187a8a5",
+      "supplier": "Fundición Oro Antioquia S.A.S.",
+      "supplierId": "SUP-01",
+      "productId": "PRD-548c2c90-e521-4a0f-8853-57507187a8a5-1",
+      "productSku": "100",
+      "productName": "Cadenas 40 CM",
+      "category": "oro18k",
+      "categoryName": "Oro 18K Italiano & Ley",
+      "measureType": "Pesaje",
+      "quantity": 100,
+      "totalGrams": 100,
+      "productGrams": 0,
+      "itemsCount": 1,
+      "unitCost": 400000,
+      "total": 40000000,
+      "paidAmount": 0,
+      "directPaidAmount": 0,
+      "paymentStatus": "Pendiente",
+      "paymentMethod": "Crédito Proveedor",
+      "status": "Recibido",
+      "inventoryBefore": {
+        "stock": 0,
+        "cost": 0
+      },
+      "inventoryAfter": {
+        "stock": 100,
+        "cost": 400000
+      },
+      "debtCreditId": "CP-548c2c90-e521-4a0f-8853-57507187a8a5-3"
+    },
+    {
+      "id": "PO-101",
+      "productId": "PRD-101",
+      "productSku": "101",
+      "productName": "Cadena Tejido Lazo 18K (50cm)",
+      "supplier": "Fundición Oro Antioquia S.A.S.",
+      "date": "2026-12-03",
+      "time": "09:15 a. m.",
+      "timestamp": 1796307300000,
+      "quantity": 25,
+      "unitCost": 445000,
+      "total": 11125000,
+      "status": "Completado"
+    },
+    {
+      "id": "PO-102",
+      "productId": "PRD-101",
+      "productSku": "101",
+      "productName": "Cadena Tejido Lazo 18K (50cm)",
+      "supplier": "Fundición Oro Antioquia S.A.S.",
+      "date": "2026-12-05",
+      "time": "10:30 a. m.",
+      "timestamp": 1796484600000,
+      "quantity": 8,
+      "unitCost": 445000,
+      "total": 3560000,
+      "status": "Reversada",
+      "revertedAt": "2026-12-05T17:10:00.000Z",
+      "reversalReason": "Gramaje facturado incorrecto por proveedor"
+    },
+    {
+      "id": "PO-103",
+      "productId": "PRD-102",
+      "productSku": "102",
+      "productName": "Lote Cadenas Cubana 18K Italiano",
+      "supplier": "Importadora Italiana Joyas Ltda.",
+      "date": "2026-12-04",
+      "time": "11:00 a. m.",
+      "timestamp": 1796400000000,
+      "quantity": 34.2,
+      "unitCount": 6,
+      "unitCost": 452000,
+      "total": 15458400,
+      "status": "Completado",
+      "inventoryMode": "chainLot",
+      "lotCode": "LOT-CUB-18K"
+    },
+    {
+      "id": "PO-104",
+      "productId": "PRD-103",
+      "productSku": "103",
+      "productName": "Anillo Solitario Esmeralda 18K",
+      "supplier": "Taller Maestro Esmeraldas",
+      "date": "2026-12-06",
+      "time": "09:45 a. m.",
+      "timestamp": 1796568300000,
+      "quantity": 4,
+      "totalGrams": 16.8,
+      "productGrams": 4.2,
+      "unitCost": 480000,
+      "total": 8064000,
+      "status": "Completado"
+    },
+    {
+      "id": "PO-105",
+      "productId": "PRD-104",
+      "productSku": "104",
+      "productName": "Aretes Topo Clásicos Oro 14K",
+      "supplier": "Fundición Oro Antioquia S.A.S.",
+      "date": "2026-12-07",
+      "time": "10:05 a. m.",
+      "timestamp": 1796655900000,
+      "quantity": 10,
+      "unitCost": 340000,
+      "total": 3400000,
+      "status": "Completado"
+    },
+    {
+      "id": "PO-106",
+      "productId": "PRD-105",
+      "productSku": "105",
+      "productName": "Pulsera Eslabón Plata 925 Italiana",
+      "supplier": "Importadora Italiana Joyas Ltda.",
+      "date": "2026-12-08",
+      "time": "02:20 p. m.",
+      "timestamp": 1796757600000,
+      "quantity": 45,
+      "unitCost": 28000,
+      "total": 1260000,
+      "status": "Completado"
+    }
+  ],
+  "customerCredits": [],
+  "supplierCredits": [
+    {
+      "id": "CP-548c2c90-e521-4a0f-8853-57507187a8a5-3",
+      "supplier": "Fundición Oro Antioquia S.A.S.",
+      "supplierId": "SUP-01",
+      "totalOwed": 40000000,
+      "paidAmount": 0,
+      "pendingAmount": 40000000,
+      "purchaseOrderIds": [
+        "OC-548c2c90-e521-4a0f-8853-57507187a8a5-2"
+      ],
+      "date": "2026-12-18",
+      "dueDate": "2027-01-17",
+      "status": "Pendiente"
+    }
+  ],
+  "services": [],
+  "categories": [
+    {
+      "id": "nacional",
+      "name": "NACIONAL",
+      "itemsCount": 0,
+      "color": "#10B981",
+      "availableGrams": 0,
+      "cost": 385000,
+      "totalValuation": 0
+    },
+    {
+      "id": "oro18k",
+      "name": "Oro 18K Italiano & Ley",
+      "itemsCount": 3,
+      "color": "#F59E0B",
+      "availableGrams": 122.6,
+      "cost": 412942.09,
+      "totalValuation": 50626700
+    },
+    {
+      "id": "oro14k",
+      "name": "Oro 14K Especial",
+      "itemsCount": 1,
+      "color": "#D97706",
+      "availableGrams": 0,
+      "cost": 380000,
+      "totalValuation": 2040000
+    },
+    {
+      "id": "plata925",
+      "name": "Plata 925 Fina",
+      "itemsCount": 1,
+      "color": "#94A3B8",
+      "availableGrams": 22.5,
+      "cost": 28000,
+      "totalValuation": 630000
+    },
+    {
+      "id": "diamantes",
+      "name": "Piedras Preciosas & Diamantes",
+      "itemsCount": 1,
+      "color": "#6366F1",
+      "availableGrams": 52.92,
+      "cost": 480000,
+      "totalValuation": 25401600
+    },
+    {
+      "id": "relojes",
+      "name": "Relojería de Lujo",
+      "itemsCount": 0,
+      "color": "#10B981",
+      "availableGrams": 0,
+      "cost": 1200000,
+      "availableUnits": 0,
+      "totalValuation": 0
+    }
+  ],
+  "products": [
+    {
+      "id": "PRD-548c2c90-e521-4a0f-8853-57507187a8a5-1",
+      "sku": "100",
+      "name": "Cadenas 40 CM",
+      "measureType": "Pesaje",
+      "weightUnit": "g",
+      "unit": "g",
+      "pieceWeight": 0,
+      "weight": 0,
+      "category": "oro18k",
+      "categoryName": "Oro 18K Italiano & Ley",
+      "isExtra": false,
+      "supplier": "Fundición Oro Antioquia S.A.S.",
+      "cost": 400000,
+      "stock": 90,
+      "price": 0,
+      "minStock": 0.5,
+      "status": "active",
+      "createdAt": "2026-12-18T22:40:03.592Z",
+      "sold30d": 10,
+      "monthlySales": {
+        "2026-12": {
+          "18": 10
+        }
+      }
+    },
+    {
+      "id": "PRD-101",
+      "sku": "101",
+      "name": "Cadena Tejido Lazo 18K (50cm)",
+      "category": "oro18k",
+      "measureType": "Pesaje",
+      "weightUnit": "g",
+      "stock": 15.5,
+      "cost": 445000,
+      "price": 580000,
+      "active": true,
+      "supplier": "Joyeros Italianos S.A.S."
+    },
+    {
+      "id": "PRD-102",
+      "sku": "102",
+      "name": "Lote Cadenas Cubana 18K Italiano",
+      "category": "oro18k",
+      "measureType": "Pesaje",
+      "inventoryMode": "chainLot",
+      "weightUnit": "g",
+      "stock": 17.1,
+      "stockUnits": 3,
+      "cost": 452000,
+      "price": 590000,
+      "active": true,
+      "lotCode": "LOT-CUB-18K",
+      "unit": "g",
+      "supplier": "Joyeros Italianos S.A.S."
+    },
+    {
+      "id": "PRD-103",
+      "sku": "103",
+      "name": "Anillo Solitario Esmeralda 18K",
+      "category": "diamantes",
+      "measureType": "Unidades",
+      "pieceWeight": 4.2,
+      "weightUnit": "g",
+      "stock": 12.6,
+      "cost": 480000,
+      "price": 2950000,
+      "active": true,
+      "supplier": "Joyeros Italianos S.A.S."
+    },
+    {
+      "id": "PRD-104",
+      "sku": "104",
+      "name": "Aretes Topo Clásicos Oro 14K",
+      "category": "oro14k",
+      "measureType": "Unidades",
+      "pieceWeight": 0,
+      "stock": 6,
+      "cost": 340000,
+      "price": 520000,
+      "active": true,
+      "supplier": "Joyeros Italianos S.A.S."
+    },
+    {
+      "id": "PRD-105",
+      "sku": "105",
+      "name": "Pulsera Eslabón Plata 925 Italiana",
+      "category": "plata925",
+      "measureType": "Pesaje",
+      "weightUnit": "g",
+      "stock": 22.5,
+      "cost": 28000,
+      "price": 52000,
+      "active": true,
+      "supplier": "Joyeros Italianos S.A.S."
+    }
+  ],
+  "assets": [],
+  "cashShiftLog": {
+    "shiftId": "TURNO-001",
+    "openingCash": 170000000,
+    "openingCard": 0,
+    "openingAccount": "",
+    "openingTotal": 170000000,
+    "cashSales": 4500000,
+    "cardSales": 0,
+    "cashExpenses": 0,
+    "expectedCashInDrawer": 174500000,
+    "expectedCardInAccount": 0,
+    "actualCashInDrawer": 0,
+    "discrepancy": 0,
+    "status": "Abierto",
+    "openedBy": "Super Administrador",
+    "openedAt": "05:38 p.m.",
+    "openedDate": "2026-12-18",
+    "openedTimestamp": 1797633533292,
+    "openedIso": "2026-12-18T22:38:53.292Z",
+    "transferSales": 0,
+    "tarjetaSales": 0,
+    "creditSales": 0,
+    "totalFacturado": 4500000,
+    "totalRecaudado": 4500000,
+    "salesCount": 1,
+    "bankExpenses": 0,
+    "totalExpenses": 0,
+    "cashAdjustmentsNet": 0,
+    "bankAdjustmentsNet": 0,
+    "accountBreakdown": {
+      "Cuenta Bancaria Principal": {
+        "name": "Cuenta Bancaria Principal",
+        "opening": 0,
+        "incomes": 0,
+        "expenses": 0,
+        "adjustments": 0,
+        "net": 0
+      }
+    }
+  },
+  "cashShiftsHistory": [],
+  "abonosVentas": [],
+  "abonosCompras": [],
+  "balanceSheet": {
+    "assetsCurrent": 0,
+    "assetsFixed": 0,
+    "totalAssets": 0,
+    "liabilitiesShort": 0,
+    "liabilitiesLong": 0,
+    "totalLiabilities": 0,
+    "netEquity": 0
+  },
+  "stockRadarData": {
+    "categories": [
+      "NACIONAL",
+      "Oro 18K Italiano & Ley",
+      "Oro 14K Especial",
+      "Plata 925 Fina",
+      "Piedras Preciosas & Diamantes",
+      "Relojería de Lujo"
+    ],
+    "turnover": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "stockLevel": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "profitability": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "stockRisk": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "recentTransactions": [
+    {
+      "id": "TX-001",
+      "shiftId": "TURNO-001",
+      "timestamp": 1797633694702,
+      "isoDate": "2026-12-18",
+      "customer": "Cliente Mostrador",
+      "customerDoc": "",
+      "customerDocType": "CC",
+      "customerAddress": "",
+      "customerPhone": "",
+      "time": "05:41:34 p.m.",
+      "date": "18/12/2026",
+      "type": "Venta POS Joyería",
+      "itemsCount": 10,
+      "items": [
+        {
+          "id": "PRD-548c2c90-e521-4a0f-8853-57507187a8a5-1",
+          "sku": "100",
+          "name": "Cadenas 40 CM",
+          "qty": 10,
+          "quantity": 10,
+          "unit": "g",
+          "measureType": "Pesaje",
+          "pieceWeight": 0,
+          "cost": 400000,
+          "costUnit": "g",
+          "cogsTotal": 4000000,
+          "catalogPrice": 0,
+          "category": "oro18k",
+          "categoryName": "Oro 18K Italiano & Ley",
+          "isExtra": false,
+          "price": 450000,
+          "total": 4500000
+        }
+      ],
+      "subtotal": 4500000,
+      "tax": 0,
+      "total": 4500000,
+      "separeAbono": 0,
+      "separePending": 0,
+      "creditLimitOverride": null,
+      "bankFeePercent": 0,
+      "bankFeeAmount": 0,
+      "totalChargedToCustomer": 4500000,
+      "bankWithheld": 0,
+      "paymentMethod": "Efectivo",
+      "cashier": "Super Administrador",
+      "status": "completed",
+      "receivedAmount": 4500000,
+      "changeAmount": 0,
+      "customerCreditBalanceAtSale": 0
+    },
+    {
+      "id": "VTA-1001",
+      "date": "2026-12-10",
+      "time": "11:20 a. m.",
+      "timestamp": 1796919600000,
+      "cashier": "Super Administrador",
+      "customer": "Camila Andrea Restrepo",
+      "customerDocType": "CC",
+      "customerDoc": "1037654321",
+      "type": "Venta POS",
+      "paymentMethod": "Transferencia Bancaria",
+      "voucher": "TRF-88421",
+      "total": 3712000,
+      "status": "Completado",
+      "items": [
+        {
+          "id": "PRD-101",
+          "sku": "101",
+          "name": "Cadena Tejido Lazo 18K (50cm)",
+          "measureType": "Pesaje",
+          "qty": 6.4,
+          "price": 580000,
+          "total": 3712000,
+          "cost": 445000
+        }
+      ]
+    },
+    {
+      "id": "VTA-1002",
+      "date": "2026-12-11",
+      "time": "03:40 p. m.",
+      "timestamp": 1797021600000,
+      "cashier": "Super Administrador",
+      "customer": "Juan Pablo Gómez",
+      "customerDocType": "CC",
+      "customerDoc": "1017234890",
+      "type": "Venta POS",
+      "paymentMethod": "Tarjeta Débito/Crédito",
+      "voucher": "VCH-55210",
+      "total": 9676000,
+      "status": "Completado",
+      "items": [
+        {
+          "id": "PRD-102",
+          "sku": "102",
+          "name": "Lote Cadenas Cubana 18K Italiano",
+          "measureType": "Pesaje",
+          "qty": 11.4,
+          "grams": 11.4,
+          "unitCount": 2,
+          "price": 590000,
+          "total": 6726000,
+          "cost": 452000,
+          "lotCode": "LOT-CUB-18K"
+        },
+        {
+          "id": "PRD-103",
+          "sku": "103",
+          "name": "Anillo Solitario Esmeralda 18K",
+          "measureType": "Unidades",
+          "pieceWeight": 4.2,
+          "qty": 1,
+          "grams": 4.2,
+          "price": 2950000,
+          "total": 2950000,
+          "cost": 2016000
+        }
+      ]
+    },
+    {
+      "id": "VTA-1003",
+      "date": "2026-12-12",
+      "time": "04:15 p. m.",
+      "timestamp": 1797110100000,
+      "cashier": "Super Administrador",
+      "customer": "Valentina Montoya",
+      "customerDocType": "CC",
+      "customerDoc": "1152445981",
+      "type": "Venta POS",
+      "paymentMethod": "Efectivo",
+      "total": 3476000,
+      "status": "Completado",
+      "items": [
+        {
+          "id": "PRD-101",
+          "sku": "101",
+          "name": "Cadena Tejido Lazo 18K (50cm)",
+          "measureType": "Pesaje",
+          "qty": 4.2,
+          "price": 580000,
+          "total": 2436000,
+          "cost": 445000
+        },
+        {
+          "id": "PRD-104",
+          "sku": "104",
+          "name": "Aretes Topo Clásicos Oro 14K",
+          "measureType": "Unidades",
+          "qty": 2,
+          "price": 520000,
+          "total": 1040000,
+          "cost": 340000
+        }
+      ]
+    },
+    {
+      "id": "VTA-1004",
+      "date": "2026-12-14",
+      "time": "10:50 a. m.",
+      "timestamp": 1797263400000,
+      "cashier": "Super Administrador",
+      "customer": "Carlos Andrés Mejía",
+      "customerDocType": "CC",
+      "customerDoc": "71789234",
+      "type": "Venta POS",
+      "paymentMethod": "Efectivo",
+      "total": 3363000,
+      "status": "Reversada",
+      "revertedAt": "2026-12-14T17:30:00.000Z",
+      "reversalReason": "Cliente cambió por otra referencia de mayor largo",
+      "items": [
+        {
+          "id": "PRD-102",
+          "sku": "102",
+          "name": "Lote Cadenas Cubana 18K Italiano",
+          "measureType": "Pesaje",
+          "qty": 5.7,
+          "grams": 5.7,
+          "unitCount": 1,
+          "price": 590000,
+          "total": 3363000,
+          "cost": 452000,
+          "lotCode": "LOT-CUB-18K"
+        }
+      ]
+    },
+    {
+      "id": "VTA-1005",
+      "date": "2026-12-15",
+      "time": "02:10 p. m.",
+      "timestamp": 1797361800000,
+      "cashier": "Super Administrador",
+      "customer": "Camila Andrea Restrepo",
+      "customerDocType": "CC",
+      "customerDoc": "1037654321",
+      "type": "Venta POS",
+      "paymentMethod": "Transferencia Bancaria",
+      "voucher": "TRF-90112",
+      "total": 6275000,
+      "status": "Completado",
+      "items": [
+        {
+          "id": "PRD-101",
+          "sku": "101",
+          "name": "Cadena Tejido Lazo 18K (50cm)",
+          "measureType": "Pesaje",
+          "qty": 3.9,
+          "price": 580000,
+          "total": 2262000,
+          "cost": 445000
+        },
+        {
+          "id": "PRD-102",
+          "sku": "102",
+          "name": "Lote Cadenas Cubana 18K Italiano",
+          "measureType": "Pesaje",
+          "qty": 5.7,
+          "grams": 5.7,
+          "unitCount": 1,
+          "price": 590000,
+          "total": 3363000,
+          "cost": 452000,
+          "lotCode": "LOT-CUB-18K"
+        },
+        {
+          "id": "PRD-105",
+          "sku": "105",
+          "name": "Pulsera Eslabón Plata 925 Italiana",
+          "measureType": "Pesaje",
+          "qty": 12.5,
+          "price": 52000,
+          "total": 650000,
+          "cost": 28000
+        }
+      ]
+    },
+    {
+      "id": "VTA-1006",
+      "date": "2026-12-17",
+      "time": "05:05 p. m.",
+      "timestamp": 1797545100000,
+      "cashier": "Super Administrador",
+      "customer": "Valentina Montoya",
+      "customerDocType": "CC",
+      "customerDoc": "1152445981",
+      "type": "Venta POS",
+      "paymentMethod": "Bizum / Pago QR",
+      "voucher": "QR-33109",
+      "total": 3990000,
+      "status": "Completado",
+      "items": [
+        {
+          "id": "PRD-103",
+          "sku": "103",
+          "name": "Anillo Solitario Esmeralda 18K",
+          "measureType": "Unidades",
+          "pieceWeight": 4.2,
+          "qty": 1,
+          "grams": 4.2,
+          "price": 2950000,
+          "total": 2950000,
+          "cost": 2016000
+        },
+        {
+          "id": "PRD-104",
+          "sku": "104",
+          "name": "Aretes Topo Clásicos Oro 14K",
+          "measureType": "Unidades",
+          "qty": 1,
+          "price": 520000,
+          "total": 520000,
+          "cost": 340000
+        },
+        {
+          "id": "PRD-105",
+          "sku": "105",
+          "name": "Pulsera Eslabón Plata 925 Italiana",
+          "measureType": "Pesaje",
+          "qty": 10,
+          "price": 52000,
+          "total": 520000,
+          "cost": 28000
+        }
+      ]
+    }
+  ],
+  "financialLedger": [
+    {
+      "id": "LED-101",
+      "operationId": "AJU-001",
+      "date": "2026-12-16",
+      "timestamp": 1797433200000,
+      "type": "stockAdjustment",
+      "reason": "Conteo físico semanal: anillo recuperado de vitrina exhibición",
+      "actor": "Super Administrador",
+      "changes": [
+        {
+          "collection": "products",
+          "id": "PRD-103",
+          "before": {
+            "stock": 8.4,
+            "cost": 480000
+          },
+          "after": {
+            "stock": 12.6,
+            "cost": 480000
+          }
+        }
+      ]
+    },
+    {
+      "id": "LED-102",
+      "operationId": "AJU-002",
+      "date": "2026-12-18",
+      "timestamp": 1797604200000,
+      "type": "stockAdjustment",
+      "reason": "Baja por pieza dañada en exhibidor (arete sin broche)",
+      "actor": "Super Administrador",
+      "changes": [
+        {
+          "collection": "products",
+          "id": "PRD-104",
+          "before": {
+            "stock": 7,
+            "cost": 340000
+          },
+          "after": {
+            "stock": 6,
+            "cost": 340000
+          }
+        }
+      ]
+    },
+    {
+      "id": "97ba3697-fa8d-4f4f-91a3-803093e783b7",
+      "type": "state.update",
+      "timestamp": 1797633533322,
+      "actorId": "USR-001",
+      "collections": [
+        "products",
+        "customers",
+        "suppliers",
+        "accountAdjustments",
+        "cashShiftLog",
+        "categories"
+      ],
+      "baseUpdatedAt": "2026-12-12T18:28:26.575Z"
+    },
+    {
+      "id": "548c2c90-e521-4a0f-8853-57507187a8a5",
+      "operationId": "548c2c90-e521-4a0f-8853-57507187a8a5",
+      "type": "createPurchase",
+      "requestHash": "a2228053d4599fdb9667d647a2087728ace152db2e8be372e7143b65438bfe07",
+      "timestamp": 1797633603592,
+      "date": "2026-12-18",
+      "actorId": "USR-001",
+      "actor": "Super Administrador",
+      "reason": "Ingreso de mercancía registrado mediante orden de compra",
+      "profitAdjustment": 0,
+      "changes": [
+        {
+          "collection": "products",
+          "id": "PRD-548c2c90-e521-4a0f-8853-57507187a8a5-1",
+          "before": null,
+          "after": {
+            "id": "PRD-548c2c90-e521-4a0f-8853-57507187a8a5-1",
+            "sku": "100",
+            "name": "Cadenas 40 CM",
+            "measureType": "Pesaje",
+            "weightUnit": "g",
+            "unit": "g",
+            "pieceWeight": 0,
+            "weight": 0,
+            "category": "oro18k",
+            "categoryName": "Oro 18K Italiano & Ley",
+            "isExtra": false,
+            "supplier": "Fundición Oro Antioquia S.A.S.",
+            "cost": 400000,
+            "stock": 100,
+            "price": 0,
+            "minStock": 0.5,
+            "status": "active",
+            "createdAt": "2026-12-18T22:40:03.592Z"
+          }
+        },
+        {
+          "collection": "purchases",
+          "id": "OC-548c2c90-e521-4a0f-8853-57507187a8a5-2",
+          "before": null,
+          "after": {
+            "id": "OC-548c2c90-e521-4a0f-8853-57507187a8a5-2",
+            "date": "2026-12-18",
+            "isoDate": "2026-12-18",
+            "time": "05:40:03 p. m.",
+            "timestamp": 1797633603592,
+            "shiftId": "TURNO-001",
+            "cashier": "Super Administrador",
+            "operationId": "548c2c90-e521-4a0f-8853-57507187a8a5",
+            "supplier": "Fundición Oro Antioquia S.A.S.",
+            "supplierId": "SUP-01",
+            "productId": "PRD-548c2c90-e521-4a0f-8853-57507187a8a5-1",
+            "productSku": "100",
+            "productName": "Cadenas 40 CM",
+            "category": "oro18k",
+            "categoryName": "Oro 18K Italiano & Ley",
+            "measureType": "Pesaje",
+            "quantity": 100,
+            "totalGrams": 100,
+            "productGrams": 0,
+            "itemsCount": 1,
+            "unitCost": 400000,
+            "total": 40000000,
+            "paidAmount": 0,
+            "directPaidAmount": 0,
+            "paymentStatus": "Pendiente",
+            "paymentMethod": "Crédito Proveedor",
+            "status": "Recibido",
+            "inventoryBefore": {
+              "stock": 0,
+              "cost": 0
+            },
+            "inventoryAfter": {
+              "stock": 100,
+              "cost": 400000
+            },
+            "debtCreditId": "CP-548c2c90-e521-4a0f-8853-57507187a8a5-3"
+          }
+        },
+        {
+          "collection": "suppliers",
+          "id": "SUP-01",
+          "before": {
+            "id": "SUP-01",
+            "name": "Fundición Oro Antioquia S.A.S.",
+            "nit": "900451230-1",
+            "phone": "310 455 8890",
+            "city": "Medellín",
+            "balance": 0,
+            "docType": "NIT",
+            "address": "",
+            "status": "Active",
+            "accountType": "Ahorros",
+            "accountNumber": "",
+            "bank": "",
+            "creditBalance": 0
+          },
+          "after": {
+            "id": "SUP-01",
+            "name": "Fundición Oro Antioquia S.A.S.",
+            "nit": "900451230-1",
+            "phone": "310 455 8890",
+            "city": "Medellín",
+            "balance": 0,
+            "docType": "NIT",
+            "address": "",
+            "status": "Active",
+            "accountType": "Ahorros",
+            "accountNumber": "",
+            "bank": "",
+            "creditBalance": 40000000
+          }
+        },
+        {
+          "collection": "supplierCredits",
+          "id": "CP-548c2c90-e521-4a0f-8853-57507187a8a5-3",
+          "before": null,
+          "after": {
+            "id": "CP-548c2c90-e521-4a0f-8853-57507187a8a5-3",
+            "supplier": "Fundición Oro Antioquia S.A.S.",
+            "supplierId": "SUP-01",
+            "totalOwed": 40000000,
+            "paidAmount": 0,
+            "pendingAmount": 40000000,
+            "purchaseOrderIds": [
+              "OC-548c2c90-e521-4a0f-8853-57507187a8a5-2"
+            ],
+            "date": "2026-12-18",
+            "dueDate": "2027-01-17",
+            "status": "Pendiente"
+          }
+        }
+      ]
+    },
+    {
+      "id": "3c52195b-e4d9-4445-a307-07dee49fe3fe",
+      "type": "state.update",
+      "timestamp": 1797633694721,
+      "actorId": "USR-001",
+      "collections": [
+        "products",
+        "recentTransactions",
+        "cashShiftLog",
+        "categories"
+      ],
+      "baseUpdatedAt": "2026-12-18T22:40:03.646Z"
+    }
+  ],
+  "chartData": {
+    "weeklySales": {
+      "labels": [
+        "Lun",
+        "Mar",
+        "Mié",
+        "Jue",
+        "Vie",
+        "Sáb",
+        "Dom",
+        "Hoy"
+      ],
+      "income": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "expenses": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "categorySales": {
+      "labels": [
+        "NACIONAL",
+        "Oro 18K",
+        "Oro 14K",
+        "Plata 925",
+        "Diamantes",
+        "Relojes"
+      ],
+      "data": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    },
+    "topProducts": [],
+    "peakHours": {
+      "labels": [
+        "09:00",
+        "10:00",
+        "11:00",
+        "12:00",
+        "13:00",
+        "14:00",
+        "15:00",
+        "16:00",
+        "17:00",
+        "18:00",
+        "19:00"
+      ],
+      "transactions": [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  },
+  "approvalRequests": [],
+  "accountInitialBalances": {},
+  "updatedAt": "2026-12-18T22:41:34.721Z",
+  "accountAdjustments": []
+}

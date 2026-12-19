@@ -1,0 +1,25 @@
+{
+  "name": "jewelry-pos-saas",
+  "version": "1.0.0",
+  "description": "Sistema POS, Inventario, Taller de Joyería y CRM WhatsApp (Marca Blanca)",
+  "scripts": {
+    "build": "node scripts/stamp-release.js",
+    "start": "node server.js",
+    "dev": "node server.js",
+    "demo:lotes": "node scripts/chain-lots-local.js",
+    "demo:chatarra": "node scripts/scrap-gold-local.js",
+    "demo:crm": "node scripts/crm-local.js",
+    "test": "node --test tests/*.test.js",
+    "check": "node scripts/check-release.js",
+    "init-db": "node scripts/init-client-db.js"
+  },
+  "dependencies": {
+    "@vercel/functions": "^3.11.3",
+    "cors": "^2.8.5",
+    "express": "^4.19.2",
+    "localtunnel": "^2.0.2",
+    "mongoose": "^8.3.1",
+    "tunnelmole": "^2.4.0",
+    "web-push": "^3.6.7"
+  }
+}
