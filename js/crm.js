@@ -30,10 +30,16 @@
     pollTimer: null,
     bgTimer: null,
     lastSignature: '',
+    knownConvActivity: {},
+    notifiedMsgKeys: new Set(),
+    activitySeeded: false,
     drafts: {},
     noteDrafts: {},
     pendingMedia: null,
-    busy: { sending: false, simulating: false, drafting: false, savingSettings: false, creatingChat: false }
+    analytics: null,
+    analyticsDays: 30,
+    analyticsReqSeq: 0,
+    busy: { sending: false, simulating: false, drafting: false, savingSettings: false, creatingChat: false, loadingAnalytics: false, runningAiAudit: false }
   };
 
   const esc = v => (state.app ? state.app.escapeHtml(String(v ?? '')) : String(v ?? ''));
@@ -53,6 +59,40 @@
     } catch (_) {
       return '';
     }
+  }
+
+  function fmtDateTimeShort(ts) {
+    if (!ts) return '';
+    try {
+      return new Intl.DateTimeFormat('es-CO', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }).format(new Date(ts));
+    } catch (_) {
+      return '';
+    }
+  }
+
+  function fmtDuration(ms) {
+    if (ms === null || ms === undefined || Number.isNaN(Number(ms))) return '—';
+    const sec = Math.max(0, Math.round(Number(ms) / 1000));
+    if (sec < 60) return `${sec}s`;
+    const min = Math.floor(sec / 60);
+    if (min < 60) {
+      const rem = sec % 60;
+      return rem >= 10 ? `${min}m ${rem}s` : `${min}m`;
+    }
+    const hrs = Math.floor(min / 60);
+    const remMin = min % 60;
+    if (hrs < 24) return remMin > 0 ? `${hrs}h ${remMin}m` : `${hrs}h`;
+    const days = Math.floor(hrs / 24);
+    const remHrs = hrs % 24;
+    return remHrs > 0 ? `${days}d ${remHrs}h` : `${days}d`;
+  }
+
+  function scoreTier(score) {
+    const n = Number(score);
+    if (!Number.isFinite(n)) return 'mid';
+    if (n >= 80) return 'high';
+    if (n >= 55) return 'mid';
+    return 'low';
   }
 
   function phoneTail(raw) {
@@ -120,6 +160,142 @@
     }
   }
 
+  function getToastStack() {
+    if (typeof document === 'undefined' || !document.body) return null;
+    let stack = document.getElementById('crm-toast-stack');
+    if (!stack) {
+      stack = document.createElement('div');
+      stack.id = 'crm-toast-stack';
+      stack.className = 'crm-toast-stack';
+      stack.setAttribute('aria-live', 'polite');
+      document.body.appendChild(stack);
+    }
+    return stack;
+  }
+
+  function dismissCrmToast(el) {
+    if (!el || !el.parentNode) return;
+    el.classList.add('is-leaving');
+    setTimeout(() => {
+      if (el.parentNode) el.parentNode.removeChild(el);
+    }, 220);
+  }
+
+  function showCrmMessageToast(conv, extraCount = 0) {
+    const stack = getToastStack();
+    if (!stack) return;
+    while (stack.children.length >= 3) {
+      stack.removeChild(stack.firstElementChild);
+    }
+    const toast = document.createElement('div');
+    toast.className = 'crm-msg-toast';
+    toast.setAttribute('role', 'button');
+    toast.setAttribute('tabindex', '0');
+
+    if (extraCount > 0) {
+      toast.innerHTML = `
+        <div class="crm-msg-toast-head">
+          <span class="crm-msg-toast-channel">💬 CRM</span>
+          <button type="button" class="crm-msg-toast-close" aria-label="Cerrar">✕</button>
+        </div>
+        <div class="crm-msg-toast-preview">+${extraCount} mensajes nuevos sin leer en el CRM</div>
+      `;
+    } else {
+      const isIg = String(conv.channel || '').toLowerCase() === 'instagram';
+      const channelLabel = isIg ? '📸 Instagram' : '💬 WhatsApp';
+      const sender = String(conv.contactName || conv.phone || 'Cliente').trim();
+      const rawPreview = String(conv.lastInboundPreview || conv.lastMessagePreview || 'Nuevo mensaje recibido').trim();
+      const preview = rawPreview.length > 95 ? `${rawPreview.slice(0, 92)}...` : rawPreview;
+      const needsAdvisor = Array.isArray(conv.tags) && conv.tags.includes('requiere_asesor');
+      toast.innerHTML = `
+        <div class="crm-msg-toast-head">
+          <span class="crm-msg-toast-channel ${isIg ? 'is-ig' : 'is-wa'}">${channelLabel}</span>
+          ${needsAdvisor ? '<span class="crm-msg-toast-tag">Pide asesor</span>' : ''}
+          <button type="button" class="crm-msg-toast-close" aria-label="Cerrar">✕</button>
+        </div>
+        <div class="crm-msg-toast-sender">${esc(sender)}</div>
+        <div class="crm-msg-toast-preview">${esc(preview)}</div>
+      `;
+    }
+
+    const closeBtn = toast.querySelector('.crm-msg-toast-close');
+    if (closeBtn) {
+      closeBtn.addEventListener('click', ev => {
+        ev.stopPropagation();
+        dismissCrmToast(toast);
+      });
+    }
+
+    const openConv = async () => {
+      dismissCrmToast(toast);
+      const alreadyInCrm = state.app?.currentParentView === 'crm';
+      state.subTab = 'inbox';
+      state.mobileView = 'chat';
+      if (conv?.id) state.selectedId = conv.id;
+      if (!alreadyInCrm && state.app && typeof state.app.switchView === 'function') {
+        state.app.switchView('crm');
+        return;
+      }
+      if (conv?.id && typeof window !== 'undefined' && window.NexusCrm?.selectConversation) {
+        await window.NexusCrm.selectConversation(conv.id);
+      } else {
+        await refresh();
+      }
+    };
+    toast.addEventListener('click', openConv);
+    toast.addEventListener('keydown', ev => {
+      if (ev.key === 'Enter' || ev.key === ' ') {
+        ev.preventDefault();
+        openConv();
+      }
+    });
+
+    stack.appendChild(toast);
+    let hideTimer = setTimeout(() => dismissCrmToast(toast), 5800);
+    toast.addEventListener('mouseenter', () => {
+      if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
+    });
+    toast.addEventListener('mouseleave', () => {
+      if (!hideTimer) hideTimer = setTimeout(() => dismissCrmToast(toast), 2800);
+    });
+  }
+
+  function detectAndNotifyNewMessages(overview, { excludeSelected = false } = {}) {
+    const convs = Array.isArray(overview?.conversations) ? overview.conversations : [];
+    if (!state.activitySeeded) {
+      convs.forEach(c => {
+        if (c?.id) state.knownConvActivity[c.id] = Number(c.lastInboundAt || c.lastMessageAt) || 0;
+      });
+      state.activitySeeded = true;
+      return;
+    }
+
+    const fresh = [];
+    convs.forEach(c => {
+      if (!c?.id) return;
+      const prevTs = Number(state.knownConvActivity[c.id] || 0);
+      const curTs = Number(c.lastInboundAt || c.lastMessageAt) || 0;
+      if (curTs > prevTs) state.knownConvActivity[c.id] = curTs;
+      if (curTs > prevTs && Number(c.unreadCount || 0) > 0) {
+        if (excludeSelected && c.id === state.selectedId) return;
+        const key = `${c.id}:${curTs}`;
+        if (state.notifiedMsgKeys.has(key)) return;
+        state.notifiedMsgKeys.add(key);
+        if (state.notifiedMsgKeys.size > 200) {
+          const firstKey = state.notifiedMsgKeys.values().next().value;
+          state.notifiedMsgKeys.delete(firstKey);
+        }
+        fresh.push(c);
+      }
+    });
+
+    if (!fresh.length) return;
+    fresh.slice(0, 2).forEach(c => showCrmMessageToast(c, 0));
+    if (fresh.length > 2) {
+      showCrmMessageToast(fresh[2], fresh.length - 2);
+    }
+  }
+
   function startBackgroundUnreadPolling() {
     if (state.bgTimer || typeof setInterval !== 'function') return;
     state.bgTimer = setInterval(async () => {
@@ -129,8 +305,9 @@
       try {
         const overview = await api('/api/crm/overview');
         syncNavBadge(overview.metrics?.unreadTotal || 0);
+        detectAndNotifyNewMessages(overview, { excludeSelected: false });
       } catch (_) {}
-    }, 15000);
+    }, 8000);
   }
 
   function stopBackgroundUnreadPolling() {
@@ -164,7 +341,7 @@
         state.selectedId = overview.conversations[0].id;
       }
       let detail = null;
-      if (state.selectedId) {
+      if (state.selectedId && state.subTab === 'inbox') {
         try {
           detail = await api(`/api/crm/conversations/${encodeURIComponent(state.selectedId)}`);
           const targetConv = overview.conversations.find(c => c.id === state.selectedId);
@@ -177,10 +354,11 @@
         }
       }
       syncNavBadge(overview.metrics?.unreadTotal || 0);
+      detectAndNotifyNewMessages(overview, { excludeSelected: state.subTab === 'inbox' });
       state.detail = detail;
       const sig = snapshotSignature(overview, detail);
       if (silent && sig === state.lastSignature) return;
-      if (silent && (state.subTab === 'settings' || state.catalogPickerOpen)) {
+      if (silent && (state.subTab === 'settings' || state.subTab === 'rates' || state.subTab === 'analytics' || state.catalogPickerOpen)) {
         state.lastSignature = sig;
         return;
       }
@@ -218,7 +396,7 @@
     return list.filter(c => {
       if (state.quickFilter === 'unread' && !(Number(c.unreadCount) > 0)) return false;
       if (state.quickFilter === 'bot' && c.botEnabled === false) return false;
-      if (q && ![c.contactName, c.phone, c.lastMessagePreview, c.customerMatch?.name].some(v => String(v || '').toLowerCase().includes(q))) {
+      if (q && ![c.contactName, c.phone, c.externalUserId, c.lastMessagePreview, c.customerMatch?.name].some(v => String(v || '').toLowerCase().includes(q))) {
         return false;
       }
       return true;
@@ -250,14 +428,16 @@
             <div class="crm-tabs" role="tablist">
               <button type="button" class="crm-tab-btn ${state.subTab === 'inbox' ? 'active' : ''}" onclick="NexusCrm.setSubTab('inbox')">💬 Chats (${m.total})</button>
               <button type="button" class="crm-tab-btn ${state.subTab === 'pipeline' ? 'active' : ''}" onclick="NexusCrm.setSubTab('pipeline')">📊 Embudo</button>
+              <button type="button" class="crm-tab-btn ${state.subTab === 'analytics' ? 'active' : ''}" onclick="NexusCrm.setSubTab('analytics')">📈 Indicadores</button>
+              <button type="button" class="crm-tab-btn ${state.subTab === 'rates' ? 'active' : ''}" onclick="NexusCrm.setSubTab('rates')">💰 Tarifas Bot/g</button>
               <button type="button" class="crm-tab-btn ${state.subTab === 'settings' ? 'active' : ''}" onclick="NexusCrm.setSubTab('settings')">⚙️ Configurar</button>
             </div>
             ${settings.sandboxMode ? `<button type="button" class="btn btn-primary text-sm" onclick="NexusCrm.openSimulator()">📲 Probar mensaje</button>` : ''}
-            <button type="button" class="btn btn-secondary text-sm" onclick="NexusCrm.refresh()" title="Actualizar mensajes">↻</button>
+            <button type="button" class="btn btn-secondary text-sm" onclick="${state.subTab === 'analytics' ? 'NexusCrm.loadAnalytics()' : 'NexusCrm.refresh()'}" title="Actualizar">↻</button>
           </div>
         </div>
 
-        ${state.subTab === 'inbox' ? renderInbox(overview) : state.subTab === 'pipeline' ? renderPipeline(overview) : renderSettings(settings)}
+        ${state.subTab === 'inbox' ? renderInbox(overview) : state.subTab === 'pipeline' ? renderPipeline(overview) : state.subTab === 'analytics' ? renderAnalytics() : state.subTab === 'rates' ? renderBotRates(overview, settings) : renderSettings(settings)}
       </div>
     `;
 
@@ -271,12 +451,14 @@
     }
     const rowsHtml = items.map(c => {
       const needsAdvisor = (c.tags || []).includes('requiere_asesor');
+      const isIg = c.channel === 'instagram';
+      const displayLabel = c.contactName || c.externalUserId || c.phone || 'Cliente';
       return `
       <button type="button" class="crm-thread-item ${c.id === state.selectedId ? 'active' : ''}" onclick="NexusCrm.selectConversation('${esc(c.id)}')">
-        <span class="crm-avatar">${esc(initials(c.contactName || c.phone))}</span>
+        <span class="crm-avatar">${esc(initials(displayLabel))}</span>
         <div class="crm-thread-body">
           <div class="crm-thread-top">
-            <span class="crm-thread-name">${esc(c.contactName || c.phone)}</span>
+            <span class="crm-thread-name">${esc(displayLabel)}</span>
             <span class="crm-thread-time">${esc(fmtTime(c.lastMessageAt))}</span>
           </div>
           <div class="crm-thread-preview">${esc(c.lastMessagePreview || 'Sin mensajes')}</div>
@@ -286,6 +468,7 @@
               ${needsAdvisor ? '<span class="crm-badge alert-advisor">⚠️ Pide asesor</span>' : ''}
             </span>
             <span style="display:inline-flex; align-items:center; gap:0.3rem; font-size:0.74rem;">
+              <span title="${isIg ? 'Instagram Direct' : 'WhatsApp'}">${isIg ? '📸' : '💬'}</span>
               <span title="${c.botEnabled !== false ? 'Bot IA activo' : 'Atención manual'}">${c.botEnabled !== false ? '🤖' : '👤'}</span>
               ${c.unreadCount > 0 ? `<span class="crm-unread-dot">${c.unreadCount}</span>` : ''}
             </span>
@@ -300,8 +483,10 @@
   }
 
   function renderMessageMedia(m) {
-    if (!m?.mediaId) return '';
-    const url = `/api/crm/media/${encodeURIComponent(m.mediaId)}`;
+    if (!m?.mediaId && !m?.mediaUrl) return '';
+    const url = m.mediaId
+      ? `/api/crm/media/${encodeURIComponent(m.mediaId)}`
+      : `/api/crm/media-url?url=${encodeURIComponent(m.mediaUrl)}`;
     if (m.mediaType === 'image' || m.mediaType === 'sticker') {
       return `
         <div class="crm-media-wrap">
@@ -380,6 +565,7 @@
   function renderChatPane(conv, messages) {
     const quoteCount = (conv.quotedItems || []).length;
     const botOn = conv.botEnabled !== false;
+    const isIg = conv.channel === 'instagram';
     const needsAdvisor = (conv.tags || []).includes('requiere_asesor');
     const draft = state.drafts[conv.id] ?? '';
     const custHint = conv.customerMatch
@@ -387,15 +573,18 @@
         ? `✓ Cliente POS · ${conv.customerMatch.hasOverdue ? `⚠️ Mora (${conv.customerMatch.maxDaysOverdue}d): ` : (conv.customerMatch.separeCount > 0 ? '📦 Separe/Saldo: ' : '💳 Saldo: ')}${fmtMoney(conv.customerMatch.creditBalance)}`
         : '✓ Cliente POS · Al día')
       : 'Prospecto nuevo';
+    const channelSub = isIg
+      ? (conv.externalUserId ? `📸 Instagram DM · ${conv.externalUserId}` : '📸 Instagram DM')
+      : `💬 +${conv.phone}`;
 
     return `
       <div class="crm-chat-head">
         <div class="crm-chat-contact">
           <button type="button" class="btn btn-secondary text-xs crm-mobile-back-btn" onclick="NexusCrm.backToThreadList()" title="Volver a chats">← Chats</button>
-          <span class="crm-avatar">${esc(initials(conv.contactName || conv.phone))}</span>
+          <span class="crm-avatar">${esc(initials(conv.contactName || conv.externalUserId || conv.phone))}</span>
           <div class="crm-chat-contact-meta">
-            <div class="crm-chat-contact-name">${esc(conv.contactName)} ${needsAdvisor ? '<span class="crm-badge alert-advisor" style="margin-left:4px;">⚠️ Pide asesor</span>' : ''}</div>
-            <div class="crm-chat-contact-sub">+${esc(conv.phone)} · ${esc(custHint)}</div>
+            <div class="crm-chat-contact-name">${esc(conv.contactName || conv.externalUserId || conv.phone)} ${needsAdvisor ? '<span class="crm-badge alert-advisor" style="margin-left:4px;">⚠️ Pide asesor</span>' : ''}</div>
+            <div class="crm-chat-contact-sub">${esc(channelSub)} · ${esc(custHint)}</div>
           </div>
         </div>
         <div class="crm-chat-controls">
@@ -417,7 +606,7 @@
 
       <div class="crm-composer">
         <div class="crm-quick-chips">
-          <button type="button" class="crm-chip" onclick="NexusCrm.pickMedia()">📷 Foto / PDF</button>
+          ${isIg ? '' : '<button type="button" class="crm-chip" onclick="NexusCrm.pickMedia()">📷 Foto / PDF</button>'}
           <button type="button" class="crm-chip" onclick="NexusCrm.toggleCatalogPicker()">💎 Enviar joya / precio</button>
           <button type="button" class="crm-chip" id="crm-draft-btn" ${state.busy.drafting ? 'disabled' : ''} onclick="NexusCrm.suggestDraft('${esc(conv.id)}')">${state.busy.drafting ? '⏳ Redactando...' : '✨ Redactar con IA'}</button>
           <button type="button" class="crm-chip" onclick="NexusCrm.insertQuickText('separe')">💳 Info Plan Separe</button>
@@ -460,11 +649,15 @@
       const stockBadge = p.stock <= 0 ? ' · <span style="color:#ef4444;">Agotado</span>' : '';
       return `
       <div class="crm-quote-item" style="background:var(--bg-surface);">
-        <div style="min-width:0;">
-          <strong>${esc(p.name)}</strong> <small style="color:var(--text-muted);">[${esc(p.sku)}]</small><br>
-          <small style="color:var(--text-muted);">Disp: ${esc(qtyLabel)} · ${priceHint}${stockBadge}</small>
+        <div style="display:flex; align-items:center; gap:0.5rem; min-width:0;">
+          ${p.imageUrl ? `<img src="${esc(p.imageUrl)}" alt="" style="width:34px; height:34px; object-fit:cover; border-radius:6px; border:1px solid var(--border-color); flex-shrink:0;" loading="lazy">` : ''}
+          <div style="min-width:0;">
+            <strong>${esc(p.name)}</strong> <small style="color:var(--text-muted);">[${esc(p.sku)}]</small><br>
+            <small style="color:var(--text-muted);">Disp: ${esc(qtyLabel)} · ${priceHint}${stockBadge}</small>
+          </div>
         </div>
-        <div style="display:flex; gap:0.3rem; flex-shrink:0;">
+        <div style="display:flex; gap:0.3rem; flex-shrink:0; flex-wrap:wrap; justify-content:flex-end;">
+          ${p.imageUrl ? `<button type="button" class="btn btn-secondary text-xs" onclick="NexusCrm.sendProductPhoto('${esc(convId)}', '${esc(p.id)}')" title="Enviar foto de esta joya">📸 Foto</button>` : ''}
           <button type="button" class="btn btn-secondary text-xs" onclick="NexusCrm.insertProductQuote('${esc(p.id)}')">Enviar texto</button>
           <button type="button" class="btn btn-primary text-xs" ${p.stock <= 0 ? 'disabled' : ''} onclick="NexusCrm.addProductToQuote('${esc(convId)}', '${esc(p.id)}')">+ Al POS</button>
         </div>
@@ -678,7 +871,7 @@
               ${cards.map(c => `
                 <div class="crm-pipeline-card">
                   <div style="font-weight:700; font-size:0.88rem;">${esc(c.contactName)}</div>
-                  <div style="font-size:0.74rem; color:var(--text-muted);">+${esc(c.phone)}</div>
+                  <div style="font-size:0.74rem; color:var(--text-muted);">${c.channel === 'instagram' ? '📸 Instagram DM' : '+' + esc(c.phone)}</div>
                   <div style="font-size:0.78rem; color:var(--text-muted);">${esc(c.lastMessagePreview || '')}</div>
                   <div style="display:flex; gap:0.3rem; margin-top:0.25rem;">
                     ${prevStage ? `<button type="button" class="btn btn-secondary text-xs" style="padding:3px 8px;" title="Mover atrás" onclick="NexusCrm.updateStage('${esc(c.id)}', '${prevStage}')">←</button>` : ''}
@@ -694,8 +887,59 @@
     `;
   }
 
+  function normKey(s) {
+    return String(s || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  }
+
+  function renderBotRates(overview, settings) {
+    const categories = Array.isArray(overview?.categories) ? overview.categories : [];
+    const rates = settings?.botGramRates || {};
+    const rows = categories.map(cat => {
+      const currentVal = Number(rates[cat.id] || 0);
+      const formatted = currentVal > 0 ? currentVal.toLocaleString('es-CO') : '';
+      return `
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:0.75rem; padding:0.55rem 0.7rem; border:1px solid var(--border-color); border-radius:10px; background:var(--bg-surface-hover); flex-wrap:wrap;">
+          <div style="min-width:160px;">
+            <strong style="font-size:0.9rem;">${esc(cat.name)}</strong>
+            <div style="font-size:0.74rem; color:var(--text-muted);">
+              ${currentVal > 0 ? `Bot calcula a ${fmtMoney(currentVal)} / g` : 'Sin tarifa fija de bot (usa precio/cotización base)'}
+            </div>
+          </div>
+          <div style="display:flex; align-items:center; gap:0.4rem;">
+            <span style="font-size:0.82rem; color:var(--text-muted);">$</span>
+            <input type="text" inputmode="numeric" class="form-input" style="width:150px; font-weight:700;"
+              data-bot-rate-cat="${esc(cat.id)}" value="${esc(formatted)}" placeholder="ej. 420.000">
+            <span style="font-size:0.78rem; color:var(--text-muted);">COP/g</span>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    return `
+      <form onsubmit="event.preventDefault(); NexusCrm.saveBotGramRates();" class="crm-settings-grid" style="grid-template-columns: minmax(280px, 760px);">
+        <div class="card" style="display:grid; gap:0.85rem; align-content:start;">
+          <h3 style="margin:0;">💰 Precio del gramo para el Bot IA (por categoría)</h3>
+          <p style="margin:0; font-size:0.84rem; color:var(--text-muted); line-height:1.45;">
+            Configura aquí a cuánto está el gramo hoy, esta semana o este mes para las respuestas automáticas del Bot IA.
+            <strong>Solo afecta los estimados que da el bot</strong> (no modifica el inventario, costos ni precios del POS).
+            Para las categorías con tarifa configurada, el bot multiplicará los gramos de la joya por este valor. Déjalo vacío o en 0 para desactivar.
+          </p>
+          <div style="display:grid; gap:0.55rem;">
+            ${rows || '<div class="crm-empty">No se encontraron categorías activas.</div>'}
+          </div>
+          <div>
+            <button type="submit" class="btn btn-primary" ${state.busy.savingRates ? 'disabled' : ''} style="width:100%;">
+              ${state.busy.savingRates ? 'Guardando tarifas...' : '💾 Guardar tarifas del Bot'}
+            </button>
+          </div>
+        </div>
+      </form>
+    `;
+  }
+
   function renderSettings(settings) {
     const webhookUrl = `${window.location.origin}/api/crm/whatsapp-webhook`;
+    const igWebhookUrl = `${window.location.origin}/api/crm/instagram-webhook`;
     return `
       <form onsubmit="event.preventDefault(); NexusCrm.saveSettings();" class="crm-settings-grid">
         <div class="card" style="display:grid; gap:0.8rem; align-content:start;">
@@ -732,7 +976,39 @@
         </div>
 
         <div class="card" style="display:grid; gap:0.8rem; align-content:start;">
-          <h3 style="margin:0;">2. Comportamiento del Bot IA</h3>
+          <h3 style="margin:0;">2. Conectar Instagram Direct (INS CRM)</h3>
+          <label style="display:flex; align-items:center; gap:0.45rem; font-weight:700; font-size:0.86rem;">
+            <input type="checkbox" id="crm-cfg-ig-enabled" ${settings.igEnabled ? 'checked' : ''}> Activar recepción y respuestas por Instagram DM
+          </label>
+          <p style="margin:0; font-size:0.82rem; color:var(--text-muted);">
+            <strong>Webhook URL:</strong> Pega esta URL en Meta Developers → INS CRM → Instagram → Webhooks:<br>
+            <code style="display:inline-block; margin-top:4px; user-select:all; padding:4px 8px; border-radius:6px; background:var(--bg-surface-hover);">${esc(igWebhookUrl)}</code>
+          </p>
+          <div>
+            <label class="form-label">Instagram Account ID (IG Business ID)</label>
+            <input type="text" id="crm-cfg-ig-id" class="form-input" value="${esc(settings.igAccountId || '')}" placeholder="ej. 17841400000000000">
+          </div>
+          <div>
+            <label class="form-label">Token de Acceso Instagram ${settings.hasIgAccessToken ? `(${esc(settings.igAccessTokenPreview)})` : ''}</label>
+            <input type="password" id="crm-cfg-ig-token" class="form-input" placeholder="${settings.hasIgAccessToken ? 'Dejar vacío para conservar el actual' : 'IGA... o EAA...'}">
+          </div>
+          <div>
+            <label class="form-label">Verify Token Instagram ${settings.hasIgVerifyToken ? `(${esc(settings.igVerifyTokenPreview)})` : ''}</label>
+            <input type="text" id="crm-cfg-ig-verify" class="form-input" placeholder="${settings.hasIgVerifyToken ? 'Dejar vacío para conservar el actual' : 'Opcional (usa el de WhatsApp si vacío)'}">
+          </div>
+          <details>
+            <summary style="cursor:pointer; font-size:0.82rem; font-weight:700; color:var(--text-muted);">Opciones avanzadas Instagram (App Secret)</summary>
+            <div style="display:grid; gap:0.65rem; margin-top:0.65rem;">
+              <div>
+                <label class="form-label">App Secret de la App INS CRM (SHA256)</label>
+                <input type="password" id="crm-cfg-ig-secret" class="form-input" placeholder="${settings.hasIgAppSecret ? 'Configurado (vacío para conservar)' : 'Opcional (usa el de WhatsApp si vacío)'}">
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <div class="card" style="display:grid; gap:0.8rem; align-content:start;">
+          <h3 style="margin:0;">3. Comportamiento del Bot IA</h3>
           <label style="display:flex; align-items:center; gap:0.45rem; font-weight:700; font-size:0.86rem;">
             <input type="checkbox" id="crm-cfg-bot-enabled" ${settings.botEnabled ? 'checked' : ''}> Responder automáticamente con Bot IA al recibir un mensaje nuevo
           </label>
@@ -756,6 +1032,234 @@
           </div>
         </div>
       </form>
+    `;
+  }
+
+  function renderChannelStatCard(label, icon, ch) {
+    const c = ch || {};
+    return `
+      <div class="card crm-analytics-card">
+        <div class="crm-analytics-card-head">
+          <div style="display:flex; align-items:center; gap:0.45rem;">
+            <span style="font-size:1.15rem;">${icon}</span>
+            <strong>${esc(label)}</strong>
+          </div>
+          <span class="crm-score-pill tier-${scoreTier(c.score)}">${Number.isFinite(c.score) ? `${c.score}/100` : '—'}</span>
+        </div>
+        <div class="crm-analytics-mini-grid">
+          <div><span>Chats activos</span><strong>${c.activeConversations || 0}</strong></div>
+          <div><span>Msj cliente</span><strong>${c.inboundCount || 0}</strong></div>
+          <div><span>Resp. Asesor</span><strong>${c.agentReplies || 0}</strong></div>
+          <div><span>Resp. Bot IA</span><strong>${c.botReplies || 0}</strong></div>
+          <div><span>Mediana Asesor</span><strong>${fmtDuration(c.medianAgentResponseMs)}</strong></div>
+          <div><span>P90 Asesor</span><strong>${fmtDuration(c.p90AgentResponseMs)}</strong></div>
+          <div><span>≤ 15 min</span><strong>${c.under15mPct !== null && c.under15mPct !== undefined ? `${c.under15mPct}%` : '—'}</strong></div>
+          <div><span>Sin responder</span><strong style="${(c.unansweredCount || 0) > 0 ? 'color:#ef4444;' : ''}">${c.unansweredCount || 0}${c.outOfHoursUnansweredCount > 0 ? ` <small style="font-weight:700;color:#0284c7;">(+${c.outOfHoursUnansweredCount}🌙)</small>` : ''}</strong></div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderAnalytics() {
+    const data = state.analytics;
+    const days = state.analyticsDays || 30;
+    const periodButtons = [
+      { d: 1, label: 'Hoy (24h)' },
+      { d: 7, label: '7 días' },
+      { d: 15, label: '15 días' },
+      { d: 30, label: '30 días' }
+    ];
+
+    const shiftCtx = data?.shiftContext || null;
+    const shiftBadge = shiftCtx?.active
+      ? (shiftCtx.isOpenNow
+          ? `🟢 Caja abierta${shiftCtx.currentShiftOpenedAt ? ` (${esc(shiftCtx.currentShiftOpenedAt)})` : ''} · Medición por horario real (${shiftCtx.shiftCount} turnos)`
+          : `🌙 Caja cerrada${shiftCtx.lastShiftClosedAt ? ` (${esc(shiftCtx.lastShiftClosedAt)})` : ''} · Mensajes fuera de turno no penalizan el score`)
+      : '⏱️ Sin turnos de caja registrados · Medición continua 24h';
+
+    const disableControls = state.busy.runningAiAudit || state.busy.loadingAnalytics;
+    const toolbar = `
+      <div class="card crm-analytics-toolbar">
+        <div>
+          <h3 style="margin:0; font-size:1rem;">📈 Indicador de Respuestas & Eficiencia (CRM · WhatsApp · Instagram)</h3>
+          <div style="font-size:0.78rem; color:var(--text-muted); margin-top:2px;">
+            ${shiftBadge}
+          </div>
+        </div>
+        <div class="crm-analytics-controls">
+          <div class="crm-period-pills">
+            ${periodButtons.map(p => `<button type="button" class="crm-pill ${days === p.d ? 'active' : ''}" ${disableControls ? 'disabled' : ''} onclick="NexusCrm.setAnalyticsDays(${p.d})">${p.label}</button>`).join('')}
+          </div>
+          <button type="button" class="btn btn-primary text-sm" ${disableControls ? 'disabled' : ''} onclick="NexusCrm.runAnalyticsAiReview()">
+            ${state.busy.runningAiAudit ? '⏳ Analizando con IA...' : '✨ Evaluar calidad con IA'}
+          </button>
+        </div>
+      </div>
+    `;
+
+    if (state.busy.loadingAnalytics && !data) {
+      return `<div class="crm-analytics-wrap">${toolbar}<div class="card crm-skeleton-stack"><div class="crm-skeleton-bar" style="width:45%;"></div><div class="crm-skeleton-bar" style="width:92%;height:42px;"></div><div class="crm-skeleton-bar" style="width:78%;height:42px;"></div></div></div>`;
+    }
+    if (!data) {
+      return `<div class="crm-analytics-wrap">${toolbar}<div class="card crm-empty">No se pudieron cargar los indicadores. <button type="button" class="btn btn-secondary text-sm" onclick="NexusCrm.loadAnalytics()">Reintentar</button></div></div>`;
+    }
+
+    const s = data.summary || {};
+    const audit = data.lastAiAudit || null;
+    const aiByName = new Map((audit?.advisorReviews || []).map(r => [normKey(r.name), r]));
+
+    return `
+      <div class="crm-analytics-wrap">
+        ${toolbar}
+
+        <div class="crm-kpi-strip">
+          <div class="card crm-kpi-card">
+            <span class="crm-kpi-label">Score Operativo Global</span>
+            <div style="display:flex; align-items:baseline; gap:0.5rem; margin-top:0.2rem;">
+              <strong class="crm-kpi-val">${s.operationalScore ?? 0}</strong>
+              <span class="crm-score-pill tier-${scoreTier(s.operationalScore)}">/ 100</span>
+            </div>
+            <span class="crm-kpi-sub">${s.activeConversations || 0} chats activos · ${s.totalInbound || 0} mensajes cliente</span>
+          </div>
+
+          <div class="card crm-kpi-card">
+            <span class="crm-kpi-label">Velocidad Típica (Mediana)</span>
+            <div class="crm-kpi-val">${fmtDuration(s.medianAgentResponseMs)}</div>
+            <span class="crm-kpi-sub">Prom: <strong>${fmtDuration(s.avgAgentResponseMs)}</strong> · P90: ${fmtDuration(s.p90AgentResponseMs)} · Bot: ${fmtDuration(s.avgBotResponseMs)}</span>
+          </div>
+
+          <div class="card crm-kpi-card">
+            <span class="crm-kpi-label">Cumplimiento SLA Rápido</span>
+            <div class="crm-kpi-val">${s.under15mPct !== null && s.under15mPct !== undefined ? `${s.under15mPct}%` : '—'} <small style="font-size:0.75rem; font-weight:600;">≤ 15m</small></div>
+            <span class="crm-kpi-sub">≤ 5 min: <strong>${s.under5mPct !== null && s.under5mPct !== undefined ? `${s.under5mPct}%` : '—'}</strong> · Bot IA cubrió ${s.botSharePct || 0}%</span>
+          </div>
+
+          <div class="card crm-kpi-card">
+            <span class="crm-kpi-label">Pendientes & Conversión</span>
+            <div class="crm-kpi-val" style="${(s.unansweredCount || 0) > 0 ? 'color:#ef4444;' : ''}">${s.unansweredCount || 0} <small style="font-size:0.75rem; font-weight:600; color:var(--text-muted);">sin resp.</small></div>
+            <span class="crm-kpi-sub">${s.outOfHoursUnansweredCount > 0 ? `<strong>+${s.outOfHoursUnansweredCount}</strong> fuera de horario · ` : ''}<strong>${s.convertedCount || 0}</strong> cierres / separe (${s.conversionPct || 0}%)</span>
+          </div>
+        </div>
+
+        <div class="crm-analytics-2col">
+          ${renderChannelStatCard('WhatsApp Cloud', '💬', data.channels?.whatsapp)}
+          ${renderChannelStatCard('Instagram Direct', '📸', data.channels?.instagram)}
+        </div>
+
+        <div class="card crm-ai-box">
+          <div class="crm-analytics-card-head" style="margin-bottom:0.55rem;">
+            <div>
+              <h4 style="margin:0;">🤖 Diagnóstico Cualitativo & Recomendaciones (DeepSeek IA)</h4>
+              <span style="font-size:0.76rem; color:var(--text-muted);">
+                ${audit ? `Último análisis: ${esc(fmtDateTimeShort(audit.analyzedAt))} · Ventana ${audit.periodDays || days}d · Motor: ${esc(audit.model || 'deepseek-chat')}` : 'Evalúa tono, claridad comercial, seguimiento y tiempos reales con IA.'}
+              </span>
+            </div>
+            ${audit ? `<span class="crm-score-pill tier-${scoreTier(audit.overallScore)}">Calidad IA: ${audit.overallScore}/100 · ${esc(audit.grade || '')}</span>` : ''}
+          </div>
+          ${audit?.fallbackReason ? `<div style="font-size:0.76rem; color:#f59e0b; margin-bottom:0.5rem;">⚠️ Diagnóstico generado por métricas base (${esc(audit.fallbackReason)}).</div>` : ''}
+          ${audit ? `
+            <p style="margin:0 0 0.7rem; font-size:0.86rem; line-height:1.45;">${esc(audit.executiveSummary || '')}</p>
+            <div class="crm-analytics-2col" style="margin-bottom:0.75rem;">
+              <div class="crm-ai-channel-note">
+                <strong>💬 WhatsApp:</strong>
+                <span>${esc(audit.channelInsights?.whatsapp || 'Sin observaciones.')}</span>
+              </div>
+              <div class="crm-ai-channel-note">
+                <strong>📸 Instagram:</strong>
+                <span>${esc(audit.channelInsights?.instagram || 'Sin observaciones.')}</span>
+              </div>
+            </div>
+            <div>
+              <strong style="font-size:0.82rem; display:block; margin-bottom:0.35rem;">🎯 Plan de mejora recomendado:</strong>
+              <ul class="crm-ai-reco-list">
+                ${(audit.recommendations || []).map(rec => `<li>${esc(rec)}</li>`).join('')}
+              </ul>
+            </div>
+          ` : `
+            <div style="font-size:0.83rem; color:var(--text-muted); padding:0.4rem 0;">
+              Aún no se ha ejecutado una auditoría con IA. Haz clic en <strong>✨ Evaluar calidad con IA</strong> para que DeepSeek lea muestras reales de chats de WhatsApp e Instagram, evalúe a cada trabajador y genere recomendaciones concretas.
+            </div>
+          `}
+        </div>
+
+        <div class="card crm-analytics-card">
+          <div class="crm-analytics-card-head" style="margin-bottom:0.6rem;">
+            <h4 style="margin:0;">👥 Desempeño por Trabajador / Asesor (${(data.byAdvisor || []).length})</h4>
+            <span style="font-size:0.76rem; color:var(--text-muted);">Score = 40% rapidez real (70% mediana) · 30% SLA (≤5m/≤15m) · 20% sin abandonos · 10% cierres</span>
+          </div>
+          ${(data.byAdvisor || []).length ? `
+            <div class="crm-advisor-grid">
+              ${(data.byAdvisor || []).map(a => {
+                const ai = aiByName.get(normKey(a.name));
+                return `
+                  <div class="crm-advisor-card">
+                    <div class="crm-analytics-card-head">
+                      <div>
+                        <strong style="font-size:0.94rem;">👤 ${esc(a.name)}</strong>
+                        <div style="font-size:0.74rem; color:var(--text-muted);">
+                          ${a.conversationsHandled} chats · ${a.repliesCount} resp. (💬 ${a.whatsappReplies} · 📸 ${a.instagramReplies}) · ${a.convertedCount} cierres${a.unansweredOwnedCount > 0 ? ` · <span style="color:#ef4444;font-weight:700;">${a.unansweredOwnedCount} pend.</span>` : ''}
+                        </div>
+                      </div>
+                      <span class="crm-score-pill tier-${scoreTier(a.score)}">${a.score}/100</span>
+                    </div>
+                    <div class="crm-analytics-mini-grid" style="margin-top:0.55rem;">
+                      <div><span>Mediana</span><strong>${fmtDuration(a.medianResponseMs)}</strong></div>
+                      <div><span>Promedio</span><strong>${fmtDuration(a.avgResponseMs)}</strong></div>
+                      <div><span>P90 (90%)</span><strong>${fmtDuration(a.p90ResponseMs)}</strong></div>
+                      <div><span>Más lenta</span><strong>${fmtDuration(a.slowestResponseMs)}</strong></div>
+                      <div><span>≤ 5 min</span><strong>${a.under5mPct !== null && a.under5mPct !== undefined ? `${a.under5mPct}%` : '—'}</strong></div>
+                      <div><span>≤ 15 min</span><strong>${a.under15mPct !== null && a.under15mPct !== undefined ? `${a.under15mPct}%` : '—'}</strong></div>
+                    </div>
+                    ${ai ? `
+                      <div class="crm-advisor-ai">
+                        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.25rem;">
+                          <strong style="font-size:0.77rem;">✨ Evaluación IA</strong>
+                          <span class="crm-score-pill tier-${scoreTier(ai.qualityScore)}" style="font-size:0.72rem; padding:1px 7px;">${ai.qualityScore}/100</span>
+                        </div>
+                        <div style="font-size:0.77rem; line-height:1.38;">
+                          <div>✅ <strong>Bien:</strong> ${esc(ai.strength)}</div>
+                          <div>⚠️ <strong>Mejorar:</strong> ${esc(ai.weakness)}</div>
+                          <div>💡 <strong>Tip:</strong> ${esc(ai.tip)}</div>
+                        </div>
+                      </div>
+                    ` : ''}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : `<div class="crm-empty" style="padding:1rem;">Sin respuestas humanas registradas en los últimos ${days} días.</div>`}
+        </div>
+
+        <div class="card crm-analytics-card">
+          <div class="crm-analytics-card-head" style="margin-bottom:0.55rem;">
+            <h4 style="margin:0;">⏳ Clientes esperando respuesta ahora (${(s.unansweredCount || 0) + (s.outOfHoursUnansweredCount || 0)})</h4>
+            <span style="font-size:0.76rem; color:var(--text-muted);">${shiftCtx?.active ? 'Separa los que esperan en turno vs los que llegaron con caja cerrada' : 'Chats cuyo último mensaje es del cliente y aún no tienen respuesta humana'}</span>
+          </div>
+          ${(data.unansweredThreads || []).length ? `
+            <div class="crm-unanswered-list">
+              ${(data.unansweredThreads || []).map(t => `
+                <div class="crm-unanswered-row">
+                  <div style="min-width:0;">
+                    <div style="display:flex; align-items:center; gap:0.4rem; flex-wrap:wrap;">
+                      <span>${t.channel === 'instagram' ? '📸 IG' : '💬 WA'}</span>
+                      <strong>${esc(t.contactName || 'Cliente')}</strong>
+                      ${t.outOfHours
+                        ? `<span class="crm-score-pill" style="font-size:0.71rem; color:#0284c7; border-color:rgba(2,132,199,0.42); background:rgba(2,132,199,0.12);">🌙 Fuera de horario (${fmtDuration(t.calendarWaitingMs)})</span>`
+                        : `<span class="crm-score-pill ${t.waitingMs > 1800000 ? 'tier-low' : 'tier-mid'}" style="font-size:0.71rem;">Esperando ${fmtDuration(t.waitingMs)}</span>`
+                      }
+                    </div>
+                    <div style="font-size:0.78rem; color:var(--text-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-top:2px;">
+                      "${esc(t.lastText || '(adjunto)')}"
+                    </div>
+                  </div>
+                  <button type="button" class="btn btn-secondary text-sm" onclick="NexusCrm.openFromPipeline('${esc(t.conversationId)}')">Abrir chat →</button>
+                </div>
+              `).join('')}
+              ${((s.unansweredCount || 0) + (s.outOfHoursUnansweredCount || 0)) > (data.unansweredThreads || []).length ? `<div style="font-size:0.76rem; color:var(--text-muted); padding:0.25rem 0;">Mostrando los ${(data.unansweredThreads || []).length} hilos con mayor espera de ${(s.unansweredCount || 0) + (s.outOfHoursUnansweredCount || 0)}.</div>` : ''}
+            </div>
+          ` : `<div style="font-size:0.84rem; color:#10b981; padding:0.35rem 0;">✅ Todos los chats activos tienen respuesta al día.</div>`}
+        </div>
+      </div>
     `;
   }
 
@@ -803,6 +1307,7 @@
         const overview = await api('/api/crm/overview');
         state.overview = overview;
         syncNavBadge(overview.metrics?.unreadTotal || 0);
+        detectAndNotifyNewMessages(overview, { excludeSelected: false });
       } catch (_) {}
     },
     reset() {
@@ -825,8 +1330,16 @@
       state.catalogResults = [];
       state.catalogPickerOpen = false;
       state.lastSignature = '';
+      state.knownConvActivity = {};
+      state.notifiedMsgKeys = new Set();
+      state.activitySeeded = false;
+      const toastStack = typeof document !== 'undefined' ? document.getElementById('crm-toast-stack') : null;
+      if (toastStack) toastStack.innerHTML = '';
       state.subTab = 'inbox';
-      state.busy = { sending: false, simulating: false, drafting: false, savingSettings: false, creatingChat: false };
+      state.analytics = null;
+      state.analyticsDays = 30;
+      state.analyticsReqSeq = 0;
+      state.busy = { sending: false, simulating: false, drafting: false, savingSettings: false, creatingChat: false, loadingAnalytics: false, runningAiAudit: false };
       syncNavBadge(0);
       if (typeof document !== 'undefined') {
         document.body?.classList?.remove('crm-view-active');
@@ -890,6 +1403,59 @@
       captureActiveDrafts();
       state.subTab = tab;
       render();
+      if (tab === 'analytics') {
+        this.loadAnalytics(state.analyticsDays, { silent: Boolean(state.analytics) });
+      }
+    },
+    async loadAnalytics(days = state.analyticsDays || 30, { silent = false } = {}) {
+      const targetDays = Number(days) || 30;
+      const reqSeq = ++state.analyticsReqSeq;
+      state.analyticsDays = targetDays;
+      if (!silent) {
+        state.busy.loadingAnalytics = true;
+        if (state.subTab === 'analytics') render();
+      }
+      try {
+        const res = await api(`/api/crm/analytics?days=${encodeURIComponent(targetDays)}`);
+        if (reqSeq !== state.analyticsReqSeq) return;
+        state.analytics = res;
+      } catch (err) {
+        if (reqSeq === state.analyticsReqSeq && !silent) {
+          state.app?.showToast(err.message, 'danger');
+        }
+      } finally {
+        if (reqSeq === state.analyticsReqSeq && !silent) {
+          state.busy.loadingAnalytics = false;
+        }
+        if (reqSeq === state.analyticsReqSeq && state.subTab === 'analytics') render();
+      }
+    },
+    setAnalyticsDays(days) {
+      if (state.busy.runningAiAudit) return;
+      this.loadAnalytics(days);
+    },
+    async runAnalyticsAiReview() {
+      if (state.busy.runningAiAudit) return;
+      state.busy.runningAiAudit = true;
+      const reqSeq = ++state.analyticsReqSeq;
+      if (state.subTab === 'analytics') render();
+      try {
+        const res = await api('/api/crm/analytics/ai-review', {
+          method: 'POST',
+          body: JSON.stringify({ days: state.analyticsDays || 30 })
+        });
+        if (reqSeq === state.analyticsReqSeq) state.analytics = res;
+        if (res?.lastAiAudit?.fallbackReason) {
+          state.app?.showToast(`Evaluación por métricas base (${res.lastAiAudit.fallbackReason})`, 'warning');
+        } else {
+          state.app?.showToast('Evaluación de calidad con DeepSeek IA completada', 'success');
+        }
+      } catch (err) {
+        state.app?.showToast(err.message, 'danger');
+      } finally {
+        state.busy.runningAiAudit = false;
+        if (state.subTab === 'analytics') render();
+      }
     },
     setQuickFilter(filter) {
       state.quickFilter = filter;
@@ -1109,7 +1675,7 @@
       const store = state.app?.data?.store || {};
       const addr = [store.address, store.addressExtra].filter(Boolean).join(' · ') || 'nuestra sede principal';
       const templates = {
-        separe: '¡Claro! Manejamos Plan Separe: puedes apartar tu pieza con un abono inicial y pagar el saldo por cuotas.',
+        separe: '¡Claro! En Charles Joyas manejamos Plan Separe: puedes apartar tu pieza con un abono inicial y pagar el saldo por cuotas.',
         ubicacion: `Estamos ubicados en ${addr}${store.phone ? ` (Tel: ${store.phone})` : ''}. ¡Te esperamos!`
       };
       const text = templates[kind] || '';
@@ -1153,6 +1719,21 @@
           if (seq === state.catalogReqSeq) state.app?.showToast(err.message, 'warning');
         }
       }, 180);
+    },
+    async sendProductPhoto(convId, productId) {
+      const p = state.catalogResults.find(item => item.id === productId);
+      if (!p || !p.imageUrl) return;
+      try {
+        await api(`/api/crm/conversations/${encodeURIComponent(convId)}/product-photo`, {
+          method: 'POST',
+          body: JSON.stringify({ productId: p.id, imageUrl: p.imageUrl, caption: p.name })
+        });
+        state.catalogPickerOpen = false;
+        await refresh();
+        state.app?.showToast(`Foto de "${p.name}" enviada.`, 'success');
+      } catch (err) {
+        state.app?.showToast(err.message, 'danger');
+      }
     },
     insertProductQuote(productId) {
       const p = state.catalogResults.find(item => item.id === productId);
@@ -1296,7 +1877,7 @@
       const phoneEl = document.getElementById('cust-phone-input');
       if (nameEl && conv.contactName && !conv.contactName.startsWith('+')) nameEl.value = conv.contactName;
       if (phoneEl) phoneEl.value = conv.phone || '';
-      app.showToast(`Completa el documento y guarda al cliente (${conv.phone}).`, 'info');
+      app.showToast(conv.phone ? `Completa el documento y guarda al cliente (${conv.phone}).` : 'Completa el documento y teléfono para guardar al cliente.', 'info');
     },
     openCreditAbono(creditId, customerId) {
       const app = state.app;
@@ -1469,25 +2050,59 @@
         if (btn) { btn.disabled = false; btn.textContent = 'Enviar prueba'; }
       }
     },
+    async saveBotGramRates() {
+      if (state.busy.savingRates) return;
+      const inputs = typeof document !== 'undefined' ? [...document.querySelectorAll('[data-bot-rate-cat]')] : [];
+      const botGramRates = {};
+      for (const el of inputs) {
+        const catId = el.getAttribute('data-bot-rate-cat');
+        const digits = String(el.value || '').replace(/[^\d]/g, '');
+        const val = digits ? Number(digits) : 0;
+        if (catId && val > 0 && Number.isFinite(val)) {
+          botGramRates[catId] = Math.round(val);
+        }
+      }
+      state.busy.savingRates = true;
+      render();
+      try {
+        await api('/api/crm/bot-gram-rates', {
+          method: 'POST',
+          body: JSON.stringify({ botGramRates })
+        });
+        state.busy.savingRates = false;
+        await refresh();
+        state.app?.showToast('Tarifas del Bot IA actualizadas (POS e inventario sin cambios).', 'success');
+      } catch (err) {
+        state.busy.savingRates = false;
+        render();
+        state.app?.showToast(err.message, 'danger');
+      }
+    },
     async saveSettings() {
       if (state.busy.savingSettings) return;
+      const payload = {
+        botEnabled: document.getElementById('crm-cfg-bot-enabled')?.checked,
+        sandboxMode: document.getElementById('crm-cfg-sandbox')?.checked,
+        phoneNumberId: document.getElementById('crm-cfg-phone-id')?.value,
+        wabaId: document.getElementById('crm-cfg-waba-id')?.value,
+        accessToken: document.getElementById('crm-cfg-token')?.value,
+        verifyToken: document.getElementById('crm-cfg-verify')?.value,
+        appSecret: document.getElementById('crm-cfg-secret')?.value,
+        igEnabled: document.getElementById('crm-cfg-ig-enabled')?.checked,
+        igAccountId: document.getElementById('crm-cfg-ig-id')?.value,
+        igAccessToken: document.getElementById('crm-cfg-ig-token')?.value,
+        igVerifyToken: document.getElementById('crm-cfg-ig-verify')?.value,
+        igAppSecret: document.getElementById('crm-cfg-ig-secret')?.value,
+        botName: document.getElementById('crm-cfg-bot-name')?.value,
+        botGreeting: document.getElementById('crm-cfg-bot-greeting')?.value,
+        botInstructions: document.getElementById('crm-cfg-bot-instructions')?.value
+      };
       state.busy.savingSettings = true;
       render();
       try {
         await api('/api/crm/settings', {
           method: 'POST',
-          body: JSON.stringify({
-            botEnabled: document.getElementById('crm-cfg-bot-enabled')?.checked,
-            sandboxMode: document.getElementById('crm-cfg-sandbox')?.checked,
-            phoneNumberId: document.getElementById('crm-cfg-phone-id')?.value,
-            wabaId: document.getElementById('crm-cfg-waba-id')?.value,
-            accessToken: document.getElementById('crm-cfg-token')?.value,
-            verifyToken: document.getElementById('crm-cfg-verify')?.value,
-            appSecret: document.getElementById('crm-cfg-secret')?.value,
-            botName: document.getElementById('crm-cfg-bot-name')?.value,
-            botGreeting: document.getElementById('crm-cfg-bot-greeting')?.value,
-            botInstructions: document.getElementById('crm-cfg-bot-instructions')?.value
-          })
+          body: JSON.stringify(payload)
         });
         state.busy.savingSettings = false;
         await refresh();

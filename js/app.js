@@ -1163,6 +1163,7 @@ class NexusApp {
     if (this.currentSubView === 'inf_radar_stock') this.renderRadarStock();
     if (this.currentSubView === 'rep_compras') this.renderRepCompras();
     if (this.currentSubView === 'rep_finanzas') this.renderRepFinanzas();
+    if (this.currentSubView === 'kardex') this.renderKardexView();
     // Only rebuild Chart.js instances when the dashboard is visible — avoids
     // destroying/recreating 4 charts on every CRUD operation in other modules.
     if (typeof this.initCharts === 'function' && this.currentSubView === 'inicio') this.initCharts();
@@ -1827,6 +1828,10 @@ class NexusApp {
         return perms.includes('informes') || perms.includes(subViewId);
       }
 
+      if (subViewId === 'kardex') {
+        return perms.includes('kardex') || perms.includes('productos');
+      }
+
       // Granular submodules (usuarios, perfiles, clientes, gastos, formas_pago, proveedores, config, etc.)
       // MUST match their explicit subViewId and do NOT inherit from 'dashboard'
       return false;
@@ -2289,7 +2294,7 @@ class NexusApp {
       'inicio': 'dashboard', 'usuarios': 'dashboard', 'clientes': 'dashboard',
       'proveedores': 'dashboard', 'perfiles': 'dashboard', 'gastos': 'dashboard', 'formas_pago': 'dashboard',
       'ventas': 'finance', 'comprar': 'finance', 'creditos_clientes': 'finance', 'creditos_proveedores': 'finance',
-      'servicios': 'inventory', 'categorias': 'inventory', 'productos': 'inventory', 'activos': 'inventory',
+      'servicios': 'inventory', 'categorias': 'inventory', 'productos': 'inventory', 'activos': 'inventory', 'kardex': 'inventory',
       'rep_finanzas': 'reports', 'rep_compras': 'reports', 'rep_general': 'reports',
       'cuadre_caja': 'reports', 'abonos_ventas': 'reports', 'abonos_compras': 'reports',
       'inf_balance': 'informes', 'inf_ventas_producto': 'informes', 'inf_tendencia': 'informes',
@@ -3619,6 +3624,7 @@ class NexusApp {
 
         const categoryName = catObj ? catObj.name : 'General';
 
+        const newImgUrl = String(document.getElementById('new-prod-image-url')?.value || '').trim();
         const newP = {
           id: this.generateUniqueId('PRD', this.data.products),
           sku: sku || this.getNextConsecutiveSku(),
@@ -3635,6 +3641,7 @@ class NexusApp {
           price,
           stock,
           isExtra: isExtraCat ? true : false,
+          ...(newImgUrl ? { imageUrl: newImgUrl } : {}),
           minStock: measureType === 'Pesaje' ? (weightUnit === 'kg' ? 0.001 : (weightUnit === 'mg' ? 500 : 0.5)) : 2,
           status: !active ? 'inactive' : (stock > 0 ? 'active' : 'out_of_stock')
         };
@@ -3657,6 +3664,7 @@ class NexusApp {
         await this.savePersistence();
         this.syncAllModules();
         addProdForm.reset();
+        this.clearProductImage('new');
         this.closeModal('product-modal');
         const unitLabel = isExtraCat ? 'u.' : (measureType === 'Pesaje' ? weightUnit : 'u.');
         this.showToast(`Producto "${name}" (${stock} ${unitLabel}) registrado en ${categoryName}`, 'success');
@@ -3725,6 +3733,12 @@ class NexusApp {
           }
 
           if (!nextSkuVal) throw new Error('El código/SKU es obligatorio.');
+          const currentPieceWeight = Number(p.pieceWeight ?? p.weight ?? 0);
+          if (!isExtraCat && (p.measureType || 'Pesaje') === 'Unidades' && nextMeasureType === 'Unidades' && Number(p.stock) > 0 && currentPieceWeight > 0 && Math.abs(pieceWeight - currentPieceWeight) > 0.000001) {
+            this.showToast('El peso por pieza es diferente al stock existente. Registra esta mercancía con otro SKU.', 'warning');
+            document.getElementById('edit-prod-piece-weight')?.focus();
+            return;
+          }
           if ((NexusSafety.isChainLot(p) || NexusSafety.isScrapGold(p)) && (nextMeasureType !== (p.measureType || 'Pesaje') || nextWeightUnit !== (p.weightUnit || 'g') || Math.abs((isExtraCat ? 0 : pieceWeight) - Number(p.pieceWeight ?? p.weight ?? 0)) > 0.000001)) {
             throw new Error('La medida de un lote o chatarra se conserva; usa su ingreso o reversión documentada.');
           }
@@ -3746,6 +3760,12 @@ class NexusApp {
             p.unit = 'u.';
           }
           p.supplier = document.getElementById('edit-prod-supplier').value;
+          const editImgEl = document.getElementById('edit-prod-image-url');
+          if (editImgEl) {
+            const nextImgUrl = String(editImgEl.value || '').trim();
+            if (nextImgUrl) p.imageUrl = nextImgUrl;
+            else delete p.imageUrl;
+          }
           const costText = document.getElementById('edit-prod-cost')?.value || '';
           if (costText !== this.formatNumberWithCommas(p.cost, true)) p.cost = Math.max(0, this.parseMoneyInput(costText) || 0);
           p.price = Number(p.price || 0); // Preserva precio previo si existía, o 0 para fijar en POS
@@ -4886,6 +4906,7 @@ class NexusApp {
 
     this.onMeasureTypeChange('edit');
     this.updateProductCostProfitPreview('edit');
+    this._setProductImagePreview('edit', p.imageUrl || '');
     this.openModal('edit-product-modal');
   }
 
@@ -6250,6 +6271,7 @@ class NexusApp {
     if (sub === 'categorias') this.renderInvCategoriasTable();
     if (sub === 'productos') this.renderInventoryTable();
     if (sub === 'activos') this.renderInvActivosTable();
+    if (sub === 'kardex') this.renderKardexView();
     if (sub === 'rep_finanzas') this.renderRepFinanzas();
     if (sub === 'rep_compras') this.renderRepCompras();
     if (sub === 'rep_general') this.renderRepGeneral();
@@ -29628,6 +29650,1137 @@ class NexusApp {
     this.switchView('crm');
     if (typeof window !== 'undefined' && window.NexusCrm?.openForCustomer) {
       window.NexusCrm.openForCustomer(customerId);
+    }
+  }
+
+  /* --------------------------------------------------------------------------
+     KARDEX DE INVENTARIO (TRAZABILIDAD POR PRODUCTO)
+     -------------------------------------------------------------------------- */
+  _kardexProductUnitInfo(product) {
+    if (!product) return { isPesaje: true, isExtra: false, unit: 'g', pieceWeight: 0, isLot: false, isScrap: false };
+    const isExtra = NexusSafety.isExtraInventory(product, this.data?.categories);
+    const isPesaje = !isExtra && (product.measureType || 'Pesaje') === 'Pesaje';
+    const unit = isPesaje ? (product.weightUnit || product.unit || 'g') : 'u.';
+    const pieceWeight = isExtra ? 0 : (Number(product.pieceWeight ?? product.weight ?? 0) || 0);
+    return {
+      isPesaje,
+      isExtra,
+      unit,
+      pieceWeight,
+      isLot: NexusSafety.isChainLot(product),
+      isScrap: NexusSafety.isScrapGold(product)
+    };
+  }
+
+  _kardexFormatQty(qty, unit = '') {
+    const num = Number(qty) || 0;
+    const abs = Math.abs(num);
+    const rounded = Math.round((abs + Number.EPSILON) * 1e6) / 1e6;
+    const formatted = rounded.toLocaleString('es-CO', { minimumFractionDigits: 0, maximumFractionDigits: 6 });
+    const sign = num < 0 ? '-' : '';
+    return unit ? `${sign}${formatted} ${unit}` : `${sign}${formatted}`;
+  }
+
+  _kardexParseRecordDate(rawDate, rawTime = '', rawTimestamp = 0) {
+    const pad = n => String(n).padStart(2, '0');
+    let dt = null;
+    let isoDate = '';
+
+    if (typeof rawDate === 'string' && /^\d{4}-\d{2}-\d{2}/.test(rawDate.trim())) {
+      isoDate = rawDate.trim().slice(0, 10);
+      const parsedIso = Date.parse(rawDate.trim());
+      if (Number.isFinite(parsedIso)) dt = new Date(parsedIso);
+    } else if (typeof rawDate === 'string' && /^\d{1,2}\/\d{1,2}\/\d{4}/.test(rawDate.trim())) {
+      const [d, m, y] = rawDate.trim().split('/').map(Number);
+      if (y && m && d) {
+        isoDate = `${y}-${pad(m)}-${pad(d)}`;
+        dt = new Date(y, m - 1, d);
+      }
+    }
+
+    let timestamp = 0;
+    const tsNum = Number(rawTimestamp);
+    if (Number.isFinite(tsNum) && tsNum > 0) {
+      const tsDt = new Date(tsNum);
+      if (!isNaN(tsDt.getTime())) {
+        const tsIso = `${tsDt.getFullYear()}-${pad(tsDt.getMonth() + 1)}-${pad(tsDt.getDate())}`;
+        if (!isoDate) {
+          isoDate = tsIso;
+          dt = tsDt;
+          timestamp = tsNum;
+        } else if (tsIso === isoDate) {
+          dt = tsDt;
+          timestamp = tsNum;
+        }
+      }
+    }
+
+    if (!dt && isoDate) {
+      const [y, m, d] = isoDate.split('-').map(Number);
+      dt = new Date(y, m - 1, d);
+    }
+    if (!timestamp && dt && !isNaN(dt.getTime())) {
+      timestamp = dt.getTime();
+    }
+
+    const displayDate = isoDate
+      ? `${isoDate.slice(8, 10)}/${isoDate.slice(5, 7)}/${isoDate.slice(0, 4)}`
+      : (rawDate ? String(rawDate) : '—');
+
+    let displayTime = String(rawTime || '').trim();
+    if (!displayTime && typeof rawDate === 'string' && rawDate.includes('T') && dt && !isNaN(dt.getTime())) {
+      displayTime = dt.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    return { isoDate, displayDate, displayTime, timestamp };
+  }
+
+  _kardexMatchesProduct(recordId, recordSku, product) {
+    if (!product) return false;
+    if (recordId && product.id && String(recordId) === String(product.id)) return true;
+    const pSku = NexusSafety.sku(product.sku);
+    const rSku = NexusSafety.sku(recordSku);
+    if (!recordId && pSku && rSku && pSku === rSku) return true;
+    if (recordId && pSku && rSku && pSku === rSku) {
+      const idOwnerExists = (this.data?.products || []).some(other => other && other.id === recordId);
+      if (!idOwnerExists) return true;
+    }
+    return false;
+  }
+
+  _kardexPurchaseQtyAndUnitCost(po, product, unitInfo) {
+    const rawQty = Number(po?.quantity ?? po?.itemsCount ?? 0) || 0;
+    const rawTotal = Number(po?.total) || 0;
+    if (unitInfo.isPesaje) {
+      const factor = NexusSafety.factor(unitInfo.unit);
+      const grams = Number(po?.totalGrams) > 0 ? Number(po.totalGrams) : (rawQty * factor);
+      const qty = factor > 0 ? NexusSafety.round(grams / factor) : rawQty;
+      const unitCost = qty > 0
+        ? (Number(po?.unitCost) > 0 ? Number(po.unitCost) * factor : rawTotal / qty)
+        : 0;
+      return { qty, unitCost, totalCost: rawTotal > 0 ? rawTotal : Math.round(qty * unitCost), unitCount: Number(po?.unitCount) || 0 };
+    }
+    const qty = rawQty;
+    const pWeight = unitInfo.pieceWeight;
+    const rawUnitCost = Number(po?.unitCost) || 0;
+    const unitCost = rawTotal > 0 && qty > 0
+      ? Math.round((rawTotal / qty) * 100) / 100
+      : (pWeight > 0 && !unitInfo.isExtra ? Math.round(rawUnitCost * pWeight * 100) / 100 : rawUnitCost);
+    return { qty, unitCost, totalCost: rawTotal > 0 ? rawTotal : Math.round(qty * unitCost), unitCount: 0 };
+  }
+
+  _kardexSaleItemMetrics(item, product, unitInfo, fallbackAvgCost = 0) {
+    const rawQty = Number(item?.qty ?? item?.quantity ?? 0) || 0;
+    let qty = rawQty;
+    if (unitInfo.isPesaje) {
+      const itemFactor = NexusSafety.factor(item?.unit || unitInfo.unit);
+      const prodFactor = NexusSafety.factor(unitInfo.unit);
+      qty = prodFactor > 0 ? NexusSafety.round((rawQty * itemFactor) / prodFactor) : rawQty;
+    } else if (unitInfo.pieceWeight > 0 && !unitInfo.isExtra) {
+      const itemUnit = String(item?.unit || '').toLowerCase();
+      if (itemUnit === 'g') {
+        qty = NexusSafety.round(rawQty / unitInfo.pieceWeight);
+      } else if (item?.grams && Math.abs(rawQty * unitInfo.pieceWeight - Number(item.grams)) < 0.05) {
+        qty = rawQty;
+      }
+    }
+
+    const saleTotal = Number(item?.total) > 0
+      ? Number(item.total)
+      : Math.round((Number(item?.price) || 0) * rawQty);
+    const saleUnitPrice = qty > 0 ? Math.round((saleTotal / qty) * 100) / 100 : (Number(item?.price) || 0);
+
+    const histCost = NexusSafety.historicalCost(item);
+    const costEstimated = histCost === null;
+    const costTotal = histCost !== null ? histCost : Math.round(qty * fallbackAvgCost);
+
+    return {
+      qty,
+      saleUnitPrice,
+      saleTotal,
+      costTotal,
+      costEstimated,
+      unitCount: Number(item?.unitCount) || 0
+    };
+  }
+
+  populateKardexProductSelect(searchQuery = '') {
+    const select = document.getElementById('kardex-product-select');
+    if (!select) return null;
+
+    const allProds = (this.data?.products || []).filter(p => p && !NexusSafety.isArchivedProduct(p));
+    const q = String(searchQuery !== undefined ? searchQuery : (document.getElementById('kardex-search-input')?.value || '')).trim();
+    const filtered = allProds
+      .filter(p => this.matchesProductSearch(p, q))
+      .sort((a, b) => String(a.sku || a.id || '').localeCompare(String(b.sku || b.id || ''), 'es', { numeric: true }));
+
+    const prevId = select.value || this.selectedKardexProductId || '';
+    if (filtered.length === 0) {
+      select.innerHTML = '<option value="">Sin productos coincidentes</option>';
+      this.selectedKardexProductId = '';
+      return null;
+    }
+
+    const chosen = filtered.find(p => p.id === prevId) || filtered[0];
+    this.selectedKardexProductId = chosen.id;
+
+    select.innerHTML = filtered.map(p => {
+      const unitInfo = this._kardexProductUnitInfo(p);
+      const skuText = p.sku || p.id || 'S/C';
+      const stockText = this._kardexFormatQty(Number(p.stock) || 0, unitInfo.unit);
+      const selectedAttr = p.id === chosen.id ? ' selected' : '';
+      return `<option value="${this.escapeHtml(p.id)}"${selectedAttr}>[${this.escapeHtml(skuText)}] ${this.escapeHtml(p.name || 'Sin nombre')} · Stock: ${this.escapeHtml(stockText)}</option>`;
+    }).join('');
+
+    return chosen;
+  }
+
+  buildKardexTimeline(product) {
+    if (!product) return { events: [], unitInfo: this._kardexProductUnitInfo(null) };
+    const unitInfo = this._kardexProductUnitInfo(product);
+    const events = [];
+
+    const matchingPurchases = (this.data?.purchases || []).filter(po =>
+      po && this._kardexMatchesProduct(po.productId, po.productSku, product)
+    );
+
+    matchingPurchases.forEach((po, idx) => {
+      const { qty, unitCost, totalCost, unitCount } = this._kardexPurchaseQtyAndUnitCost(po, product, unitInfo);
+      if (qty <= 0) return;
+
+      const preferredDate = /^\d{4}-\d{2}-\d{2}/.test(String(po.date || '')) ? po.date : (po.isoDate || po.date);
+      const entryDate = this._kardexParseRecordDate(preferredDate, po.time, po.timestamp);
+      const lotText = po.lotCode ? ` · Lote ${po.lotCode}` : '';
+      const pcsText = unitInfo.isLot && unitCount > 0 ? ` (${unitCount} pzas)` : '';
+      const detail = `${po.id || 'OC'} · ${po.supplier || 'Proveedor'}${lotText}${pcsText}${po.edited ? ' · Editada' : ''}`;
+
+      events.push({
+        id: `IN-${po.id || idx}`,
+        sortOrder: 1,
+        kind: 'in',
+        movementLabel: 'Compra (+)',
+        docId: po.id || 'OC',
+        detail,
+        counterparty: po.supplier || 'Proveedor',
+        qtyIn: qty,
+        unitIn: unitCost,
+        totalIn: totalCost,
+        qtyOut: 0,
+        unitOut: 0,
+        totalOut: 0,
+        costTotal: totalCost,
+        margin: null,
+        marginPct: null,
+        unitCount,
+        ...entryDate
+      });
+
+      const isReversed = /^(reversad[ao]|anulad[ao]|cancelad[ao])$/i.test(String(po.status || '').trim());
+      if (isReversed) {
+        const revRaw = po.reversedAt || po.revertedAt || po.updatedAt || preferredDate;
+        const revDate = this._kardexParseRecordDate(revRaw, '', Date.parse(revRaw) || (entryDate.timestamp + 1));
+        const reason = po.reversalReason || po.reason || 'Compra reversada / anulada';
+        events.push({
+          id: `REV-PO-${po.id || idx}`,
+          sortOrder: 3,
+          kind: 'purchase_reversal',
+          movementLabel: 'Reversión Compra (-)',
+          docId: po.id || 'OC',
+          detail: `${po.id || 'OC'} · ${reason}`,
+          counterparty: po.supplier || 'Proveedor',
+          qtyIn: 0,
+          unitIn: 0,
+          totalIn: 0,
+          qtyOut: qty,
+          unitOut: unitCost,
+          totalOut: totalCost,
+          costTotal: totalCost,
+          margin: null,
+          marginPct: null,
+          unitCount: unitCount ? -unitCount : 0,
+          ...revDate
+        });
+      }
+    });
+
+    (this.data?.recentTransactions || []).forEach((tx, txIdx) => {
+      if (!tx || !Array.isArray(tx.items)) return;
+      const saleDate = this._kardexParseRecordDate(tx.isoDate || tx.date, tx.time, tx.timestamp);
+      const isReversed = /^(reversad[ao]|anulad[ao]|cancelad[ao])$/i.test(String(tx.status || '').trim());
+
+      tx.items.forEach((item, itemIdx) => {
+        if (!item || !this._kardexMatchesProduct(item.id, item.sku, product)) return;
+        const metrics = this._kardexSaleItemMetrics(item, product, unitInfo, Number(product.cost) || 0);
+        if (metrics.qty <= 0) return;
+
+        const pcsText = unitInfo.isLot && metrics.unitCount > 0 ? ` (${metrics.unitCount} pzas)` : '';
+        const payText = tx.paymentMethod ? ` · ${tx.paymentMethod}` : '';
+        const detail = `${tx.id || 'VTA'} · ${tx.customer || 'Cliente Mostrador'}${payText}${pcsText}`;
+
+        events.push({
+          id: `OUT-${tx.id || txIdx}-${itemIdx}`,
+          sortOrder: 2,
+          kind: 'out',
+          movementLabel: 'Venta (-)',
+          docId: tx.id || 'VTA',
+          detail,
+          counterparty: tx.customer || 'Cliente Mostrador',
+          qtyIn: 0,
+          unitIn: 0,
+          totalIn: 0,
+          qtyOut: metrics.qty,
+          unitOut: metrics.saleUnitPrice,
+          totalOut: metrics.saleTotal,
+          itemCostTotal: NexusSafety.historicalCost(item),
+          costEstimated: metrics.costEstimated,
+          unitCount: metrics.unitCount,
+          ...saleDate
+        });
+
+        if (isReversed) {
+          const revRaw = tx.reversedAt || tx.revertedAt || tx.updatedAt || tx.isoDate || tx.date;
+          const revDate = this._kardexParseRecordDate(revRaw, '', Date.parse(revRaw) || (saleDate.timestamp + 1));
+          const reason = tx.reversalReason || tx.reason || 'Devolución / reversión de venta';
+          events.push({
+            id: `REV-TX-${tx.id || txIdx}-${itemIdx}`,
+            sortOrder: 4,
+            kind: 'sale_reversal',
+            movementLabel: 'Reversión Venta (+)',
+            docId: tx.id || 'VTA',
+            detail: `${tx.id || 'VTA'} · ${reason}`,
+            counterparty: tx.customer || 'Cliente Mostrador',
+            qtyIn: metrics.qty,
+            unitIn: 0,
+            totalIn: 0,
+            qtyOut: 0,
+            unitOut: 0,
+            totalOut: 0,
+            itemCostTotal: NexusSafety.historicalCost(item),
+            saleReversedTotal: metrics.saleTotal,
+            unitCount: metrics.unitCount,
+            ...revDate
+          });
+        }
+      });
+    });
+
+    events.sort((a, b) => {
+      if (a.timestamp !== b.timestamp) return a.timestamp - b.timestamp;
+      if (a.sortOrder !== b.sortOrder) return a.sortOrder - b.sortOrder;
+      return String(a.id).localeCompare(String(b.id));
+    });
+
+    const firstPurchase = [...matchingPurchases]
+      .sort((a, b) => (Number(a.timestamp) || 0) - (Number(b.timestamp) || 0))[0];
+    const openingStock = Number(firstPurchase?.inventoryBefore?.stock || 0);
+    const openingCostUnitRaw = Number(firstPurchase?.inventoryBefore?.cost ?? product.cost ?? 0) || 0;
+    const openingUnitCost = (!unitInfo.isPesaje && unitInfo.pieceWeight > 0 && !unitInfo.isExtra)
+      ? openingCostUnitRaw * unitInfo.pieceWeight
+      : openingCostUnitRaw;
+
+    if (openingStock > 0.000001) {
+      const firstTs = events[0]?.timestamp ? events[0].timestamp - 1 : 0;
+      const openDate = this._kardexParseRecordDate(product.createdAt || firstPurchase?.isoDate || firstPurchase?.date || '', '', firstTs);
+      events.unshift({
+        id: `INIT-${product.id}`,
+        sortOrder: 0,
+        kind: 'initial',
+        movementLabel: 'Saldo Inicial',
+        docId: 'INI',
+        detail: 'Existencia registrada antes de las órdenes de compra',
+        counterparty: 'Inventario',
+        qtyIn: openingStock,
+        unitIn: openingUnitCost,
+        totalIn: Math.round(openingStock * openingUnitCost),
+        qtyOut: 0,
+        unitOut: 0,
+        totalOut: 0,
+        margin: null,
+        marginPct: null,
+        ...openDate
+      });
+    } else if (events.length === 0 && (Number(product.stock) || 0) > 0) {
+      const curUnitCost = (!unitInfo.isPesaje && unitInfo.pieceWeight > 0 && !unitInfo.isExtra)
+        ? (Number(product.cost) || 0) * unitInfo.pieceWeight
+        : (Number(product.cost) || 0);
+      const curQty = Number(product.stock) || 0;
+      const openDate = this._kardexParseRecordDate(product.createdAt || '', '', Date.parse(product.createdAt || '') || 0);
+      events.push({
+        id: `INIT-${product.id}`,
+        sortOrder: 0,
+        kind: 'initial',
+        movementLabel: 'Saldo Inicial',
+        docId: 'INI',
+        detail: 'Inventario base sin compras ni ventas registradas',
+        counterparty: 'Inventario',
+        qtyIn: curQty,
+        unitIn: curUnitCost,
+        totalIn: Math.round(curQty * curUnitCost),
+        qtyOut: 0,
+        unitOut: 0,
+        totalOut: 0,
+        margin: null,
+        marginPct: null,
+        ...openDate
+      });
+    }
+
+    let balQty = 0;
+    let balValue = 0;
+    let balAvg = (!unitInfo.isPesaje && unitInfo.pieceWeight > 0 && !unitInfo.isExtra)
+      ? (Number(product.cost) || 0) * unitInfo.pieceWeight
+      : (Number(product.cost) || 0);
+
+    const timeline = events.map(ev => {
+      const row = { ...ev };
+
+      if (row.kind === 'initial' || row.kind === 'in') {
+        balQty = NexusSafety.round(balQty + row.qtyIn);
+        balValue = Math.max(0, Math.round(balValue + row.totalIn));
+        balAvg = balQty > 0 ? Math.round((balValue / balQty) * 100) / 100 : row.unitIn;
+      } else if (row.kind === 'purchase_reversal') {
+        const deductCost = row.totalOut > 0 ? row.totalOut : Math.round(row.qtyOut * balAvg);
+        balQty = Math.max(0, NexusSafety.round(balQty - row.qtyOut));
+        balValue = balQty > 0 ? Math.max(0, Math.round(balValue - deductCost)) : 0;
+        balAvg = balQty > 0 ? Math.round((balValue / balQty) * 100) / 100 : balAvg;
+      } else if (row.kind === 'out') {
+        const avgBeforeSale = balQty > 0 ? balAvg : ((!unitInfo.isPesaje && unitInfo.pieceWeight > 0 && !unitInfo.isExtra)
+          ? (Number(product.cost) || 0) * unitInfo.pieceWeight
+          : (Number(product.cost) || 0));
+        const cogs = row.itemCostTotal !== null && row.itemCostTotal !== undefined
+          ? row.itemCostTotal
+          : Math.round(row.qtyOut * avgBeforeSale);
+        row.costTotal = cogs;
+        row.margin = Math.round(row.totalOut - cogs);
+        row.marginPct = row.totalOut > 0 ? Math.round((row.margin / row.totalOut) * 1000) / 10 : 0;
+
+        balQty = Math.max(0, NexusSafety.round(balQty - row.qtyOut));
+        balValue = balQty > 0 ? Math.max(0, Math.round(balValue - cogs)) : 0;
+        if (balQty > 0) balAvg = Math.round((balValue / balQty) * 100) / 100;
+      } else if (row.kind === 'sale_reversal') {
+        const restoreAvg = balAvg > 0 ? balAvg : ((!unitInfo.isPesaje && unitInfo.pieceWeight > 0 && !unitInfo.isExtra)
+          ? (Number(product.cost) || 0) * unitInfo.pieceWeight
+          : (Number(product.cost) || 0));
+        const restoreCost = row.itemCostTotal !== null && row.itemCostTotal !== undefined
+          ? row.itemCostTotal
+          : Math.round(row.qtyIn * restoreAvg);
+        row.unitIn = row.qtyIn > 0 ? Math.round((restoreCost / row.qtyIn) * 100) / 100 : restoreAvg;
+        row.totalIn = restoreCost;
+        row.margin = row.saleReversedTotal !== undefined ? -Math.round(row.saleReversedTotal - restoreCost) : null;
+        row.marginPct = (row.saleReversedTotal > 0 && row.margin !== null)
+          ? Math.round((row.margin / row.saleReversedTotal) * 1000) / 10
+          : null;
+
+        balQty = NexusSafety.round(balQty + row.qtyIn);
+        balValue = Math.max(0, Math.round(balValue + restoreCost));
+        balAvg = balQty > 0 ? Math.round((balValue / balQty) * 100) / 100 : restoreAvg;
+      }
+
+      row.balanceQty = balQty;
+      row.balanceAvgCost = balAvg;
+      row.balanceTotalValue = balValue;
+      return row;
+    });
+
+    return { events: timeline, unitInfo };
+  }
+
+  getKardexReportData(productId = null) {
+    const select = document.getElementById('kardex-product-select');
+    const chosenId = productId || select?.value || this.selectedKardexProductId || '';
+    const allProds = (this.data?.products || []).filter(p => p && !NexusSafety.isArchivedProduct(p));
+    const product = allProds.find(p => p.id === chosenId) || allProds[0] || null;
+    const typeFilter = document.getElementById('kardex-type-filter')?.value || 'all';
+
+    const fromInput = document.getElementById('kardex-date-from');
+    const toInput = document.getElementById('kardex-date-to');
+    let dateFrom = (fromInput?.value || '').trim();
+    let dateTo = (toInput?.value || '').trim();
+    if (dateFrom && dateTo && dateFrom > dateTo) {
+      [dateFrom, dateTo] = [dateTo, dateFrom];
+      if (fromInput) fromInput.value = dateFrom;
+      if (toInput) toInput.value = dateTo;
+    }
+
+    if (!product) {
+      return {
+        product: null,
+        unitInfo: this._kardexProductUnitInfo(null),
+        typeFilter,
+        dateFrom,
+        dateTo,
+        openingBalance: null,
+        rows: [],
+        allRowsCount: 0,
+        summary: {
+          inQty: 0, inValue: 0, inCount: 0,
+          outQty: 0, outValue: 0, outCount: 0,
+          marginTotal: 0, marginPct: 0, grossSalesRevenue: 0,
+          runningEndQty: 0, stockDiff: 0
+        }
+      };
+    }
+
+    const { events, unitInfo } = this.buildKardexTimeline(product);
+
+    let openingBalance = null;
+    if (dateFrom) {
+      const prior = events.filter(ev => ev.isoDate && ev.isoDate < dateFrom);
+      if (prior.length > 0) {
+        const lastPrior = prior[prior.length - 1];
+        openingBalance = {
+          isoDate: dateFrom,
+          balanceQty: lastPrior.balanceQty,
+          balanceAvgCost: lastPrior.balanceAvgCost,
+          balanceTotalValue: lastPrior.balanceTotalValue
+        };
+      }
+    }
+
+    const dateFiltered = events.filter(ev => {
+      if (dateFrom && (!ev.isoDate || ev.isoDate < dateFrom)) return false;
+      if (dateTo && (!ev.isoDate || ev.isoDate > dateTo)) return false;
+      return true;
+    });
+
+    const rows = dateFiltered.filter(ev => {
+      if (typeFilter === 'in') return ev.kind === 'in' || ev.kind === 'sale_reversal' || ev.kind === 'initial';
+      if (typeFilter === 'out') return ev.kind === 'out' || ev.kind === 'purchase_reversal';
+      if (typeFilter === 'adjust') return ev.kind === 'sale_reversal' || ev.kind === 'purchase_reversal' || ev.kind === 'initial';
+      return true;
+    });
+
+    let inQty = 0;
+    let inValue = 0;
+    let inCount = 0;
+    let outQty = 0;
+    let outValue = 0;
+    let outCount = 0;
+    let marginTotal = 0;
+    let grossSalesRevenue = 0;
+
+    rows.forEach(r => {
+      if (r.qtyIn > 0) {
+        inQty = NexusSafety.round(inQty + r.qtyIn);
+        inValue += r.totalIn;
+        inCount += 1;
+      }
+      if (r.qtyOut > 0) {
+        outQty = NexusSafety.round(outQty + r.qtyOut);
+        outValue += r.totalOut;
+        outCount += 1;
+      }
+      if (r.kind === 'out') {
+        grossSalesRevenue += r.totalOut;
+        marginTotal += (r.margin || 0);
+      } else if (r.kind === 'sale_reversal' && r.margin !== null) {
+        grossSalesRevenue = Math.max(0, grossSalesRevenue - (r.saleReversedTotal || 0));
+        marginTotal += r.margin;
+      }
+    });
+
+    const marginPct = grossSalesRevenue > 0 ? Math.round((marginTotal / grossSalesRevenue) * 1000) / 10 : 0;
+    const runningEndQty = events.length > 0 ? events[events.length - 1].balanceQty : 0;
+    const stockDiff = NexusSafety.round((Number(product.stock) || 0) - runningEndQty);
+
+    return {
+      product,
+      unitInfo,
+      typeFilter,
+      dateFrom,
+      dateTo,
+      openingBalance,
+      rows,
+      allRowsCount: events.length,
+      summary: {
+        inQty,
+        inValue: Math.round(inValue),
+        inCount,
+        outQty,
+        outValue: Math.round(outValue),
+        outCount,
+        marginTotal: Math.round(marginTotal),
+        marginPct,
+        grossSalesRevenue: Math.round(grossSalesRevenue),
+        runningEndQty,
+        stockDiff
+      }
+    };
+  }
+
+  _kardexMovementBadgeHtml(row) {
+    const map = {
+      initial: { bg: '#E0E7FF', color: '#3730A3', label: 'Saldo Inicial' },
+      in: { bg: '#D1FAE5', color: '#065F46', label: 'Compra (+)' },
+      out: { bg: '#FEF3C7', color: '#92400E', label: 'Venta (-)' },
+      sale_reversal: { bg: '#DBEAFE', color: '#1E40AF', label: 'Reversión Venta (+)' },
+      purchase_reversal: { bg: '#FFE4E6', color: '#9F1239', label: 'Reversión Compra (-)' }
+    };
+    const cfg = map[row.kind] || { bg: '#F1F5F9', color: '#334155', label: row.movementLabel || 'Movimiento' };
+    return `<span class="badge" style="background:${cfg.bg}; color:${cfg.color}; font-weight:700; white-space:nowrap;">${this.escapeHtml(cfg.label)}</span>`;
+  }
+
+  renderKardexView(repopulateSelect = true) {
+    const tbody = document.getElementById('kardex-tbody');
+    if (!tbody) return;
+
+    if (repopulateSelect) {
+      const searchVal = document.getElementById('kardex-search-input')?.value || '';
+      this.populateKardexProductSelect(searchVal);
+    }
+
+    const report = this.getKardexReportData();
+    const { product, unitInfo, openingBalance, rows, summary } = report;
+
+    const metaEl = document.getElementById('kardex-product-meta');
+    const stockEl = document.getElementById('kardex-kpi-stock');
+    const stockSubEl = document.getElementById('kardex-kpi-stock-sub');
+    const inEl = document.getElementById('kardex-kpi-in');
+    const inSubEl = document.getElementById('kardex-kpi-in-sub');
+    const outEl = document.getElementById('kardex-kpi-out');
+    const outSubEl = document.getElementById('kardex-kpi-out-sub');
+    const valEl = document.getElementById('kardex-kpi-value');
+    const valSubEl = document.getElementById('kardex-kpi-value-sub');
+    const marginEl = document.getElementById('kardex-kpi-margin');
+    const marginSubEl = document.getElementById('kardex-kpi-margin-sub');
+
+    if (!product) {
+      if (metaEl) metaEl.textContent = 'No hay productos disponibles para mostrar en el Kardex.';
+      if (stockEl) stockEl.textContent = '—';
+      if (stockSubEl) stockSubEl.textContent = 'Selecciona un producto';
+      if (inEl) inEl.textContent = '—';
+      if (inSubEl) inSubEl.textContent = 'Compras y reversiones';
+      if (outEl) outEl.textContent = '—';
+      if (outSubEl) outSubEl.textContent = 'Unidades o gramos vendidos';
+      if (valEl) valEl.textContent = '—';
+      if (valSubEl) valSubEl.textContent = 'Valor unitario promedio';
+      if (marginEl) marginEl.textContent = '—';
+      if (marginSubEl) marginSubEl.textContent = 'Utilidad bruta en ventas';
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="13" style="text-align:center; padding:3rem 1rem; color:var(--text-subtle);">
+            <div style="font-size:1.75rem; margin-bottom:0.5rem;">📋</div>
+            <div style="font-weight:600; color:var(--text-muted);">No se encontraron productos</div>
+            <div style="font-size:0.8rem; margin-top:0.25rem;">Ajusta la búsqueda o registra productos en el inventario.</div>
+          </td>
+        </tr>`;
+      return;
+    }
+
+    const currentStock = Number(product.stock) || 0;
+    const totalStockValue = this.getProductTotalCost(product);
+    const unitCostDisplay = (!unitInfo.isPesaje && unitInfo.pieceWeight > 0 && !unitInfo.isExtra)
+      ? Math.round((Number(product.cost) || 0) * unitInfo.pieceWeight)
+      : (Number(product.cost) || 0);
+    const modeLabel = unitInfo.isLot
+      ? `Lote (${product.lotCode || 'N/A'}) · ${Number(product.stockUnits || 0)} pzas`
+      : (unitInfo.isScrap
+        ? `Chatarra (${product.scrapOrigin === 'italiano' ? 'Italiano' : (product.scrapOrigin === 'nacional' ? 'Nacional' : 'Sin clasificar')})`
+        : (unitInfo.isPesaje ? `Pesaje (${unitInfo.unit})` : `Unidades${unitInfo.pieceWeight > 0 ? ` (${unitInfo.pieceWeight} g/u)` : ''}`));
+
+    if (metaEl) {
+      const diffNote = Math.abs(summary.stockDiff) > 0.0001
+        ? ` · ⚠️ Diferencia vs movimientos históricos: ${this._kardexFormatQty(summary.stockDiff, unitInfo.unit)}`
+        : '';
+      metaEl.textContent = `SKU: ${product.sku || product.id} · Categoría: ${this.getInventoryCategoryLabel(product)} · Modalidad: ${modeLabel} · ${rows.length} mov. mostrados${diffNote}`;
+    }
+
+    if (stockEl) {
+      stockEl.textContent = unitInfo.isLot
+        ? `${this._kardexFormatQty(currentStock, unitInfo.unit)} (${Number(product.stockUnits || 0)} u.)`
+        : this._kardexFormatQty(currentStock, unitInfo.unit);
+    }
+    if (stockSubEl) {
+      stockSubEl.textContent = `${modeLabel} · ${currentStock <= 0 ? 'Agotado' : 'En Stock'}`;
+    }
+
+    if (inEl) inEl.textContent = `+${this._kardexFormatQty(summary.inQty, unitInfo.unit)}`;
+    if (inSubEl) inSubEl.textContent = `${summary.inCount} mov. · ${this.formatCurrency(summary.inValue)}`;
+
+    if (outEl) outEl.textContent = `-${this._kardexFormatQty(summary.outQty, unitInfo.unit)}`;
+    if (outSubEl) outSubEl.textContent = `${summary.outCount} mov. · Venta ${this.formatCurrency(summary.outValue)}`;
+
+    if (valEl) valEl.textContent = this.formatCurrency(totalStockValue);
+    if (valSubEl) valSubEl.textContent = `Prom. ${this.formatCurrency(unitCostDisplay)} / ${unitInfo.unit}`;
+
+    if (marginEl) {
+      marginEl.textContent = this.formatCurrency(summary.marginTotal);
+      marginEl.style.color = summary.marginTotal >= 0 ? '#10B981' : '#EF4444';
+    }
+    if (marginSubEl) {
+      marginSubEl.textContent = summary.grossSalesRevenue > 0
+        ? `Margen ${summary.marginPct}% sobre ${this.formatCurrency(summary.grossSalesRevenue)}`
+        : 'Sin ventas en el filtro actual';
+    }
+
+    const showOpeningRow = Boolean(openingBalance && report.typeFilter === 'all');
+    if (rows.length === 0 && !showOpeningRow) {
+      tbody.innerHTML = `
+        <tr>
+          <td colspan="13" style="text-align:center; padding:3rem 1rem; color:var(--text-subtle);">
+            <div style="font-size:1.75rem; margin-bottom:0.5rem;">📭</div>
+            <div style="font-weight:600; color:var(--text-muted);">Sin movimientos registrados para este filtro</div>
+            <div style="font-size:0.8rem; margin-top:0.25rem;">Prueba limpiando los filtros de fecha o tipo de movimiento.</div>
+          </td>
+        </tr>`;
+      return;
+    }
+
+    let html = '';
+    if (openingBalance && report.typeFilter === 'all') {
+      html += `
+        <tr style="background:rgba(59,130,246,0.06);">
+          <td><div style="font-weight:600;">${this.escapeHtml(openingBalance.isoDate)}</div><div class="text-xs" style="color:var(--text-muted);">Saldo previo</div></td>
+          <td><span class="badge" style="background:#E0F2FE; color:#0369A1; font-weight:700;">Saldo Anterior</span></td>
+          <td><span style="color:var(--text-muted);">Acumulado antes del ${this.escapeHtml(report.dateFrom)}</span></td>
+          <td style="text-align:right; color:var(--text-muted);">—</td>
+          <td style="text-align:right; color:var(--text-muted);">—</td>
+          <td style="text-align:right; color:var(--text-muted);">—</td>
+          <td style="text-align:right; color:var(--text-muted);">—</td>
+          <td style="text-align:right; color:var(--text-muted);">—</td>
+          <td style="text-align:right; color:var(--text-muted);">—</td>
+          <td style="text-align:right; font-weight:700;">${this.escapeHtml(this._kardexFormatQty(openingBalance.balanceQty, unitInfo.unit))}</td>
+          <td style="text-align:right;">${this.formatCurrency(openingBalance.balanceAvgCost)}</td>
+          <td style="text-align:right; font-weight:700;">${this.formatCurrency(openingBalance.balanceTotalValue)}</td>
+          <td style="text-align:right; color:var(--text-muted);">—</td>
+        </tr>`;
+    }
+
+    html += rows.map(row => {
+      const hasIn = row.qtyIn > 0;
+      const hasOut = row.qtyOut > 0;
+      const marginCell = row.margin !== null && row.margin !== undefined
+        ? `<div style="font-weight:700; color:${row.margin >= 0 ? '#10B981' : '#EF4444'};">${this.formatCurrency(row.margin)}</div>
+           <div class="text-xs" style="color:var(--text-muted);">${row.marginPct !== null ? `${row.marginPct}%` : ''}${row.costEstimated ? ' · est.' : ''}</div>`
+        : '<span style="color:var(--text-muted);">—</span>';
+
+      return `
+        <tr>
+          <td>
+            <div style="font-weight:600; white-space:nowrap;">${this.escapeHtml(row.displayDate)}</div>
+            <div class="text-xs" style="color:var(--text-muted); white-space:nowrap;">${this.escapeHtml(row.displayTime || '—')}</div>
+          </td>
+          <td>${this._kardexMovementBadgeHtml(row)}</td>
+          <td><div style="font-weight:600; color:var(--text-main);">${this.escapeHtml(row.detail)}</div></td>
+          <td style="text-align:right; font-weight:700; color:${hasIn ? '#10B981' : 'var(--text-muted)'}; white-space:nowrap;">${hasIn ? this.escapeHtml(this._kardexFormatQty(row.qtyIn, unitInfo.unit)) : '—'}</td>
+          <td style="text-align:right; white-space:nowrap;">${hasIn ? this.formatCurrency(row.unitIn) : '<span style="color:var(--text-muted);">—</span>'}</td>
+          <td style="text-align:right; font-weight:600; white-space:nowrap;">${hasIn ? this.formatCurrency(row.totalIn) : '<span style="color:var(--text-muted);">—</span>'}</td>
+          <td style="text-align:right; font-weight:700; color:${hasOut ? '#F59E0B' : 'var(--text-muted)'}; white-space:nowrap;">${hasOut ? this.escapeHtml(this._kardexFormatQty(row.qtyOut, unitInfo.unit)) : '—'}</td>
+          <td style="text-align:right; white-space:nowrap;">${hasOut ? this.formatCurrency(row.unitOut) : '<span style="color:var(--text-muted);">—</span>'}</td>
+          <td style="text-align:right; font-weight:600; white-space:nowrap;">${hasOut ? this.formatCurrency(row.totalOut) : '<span style="color:var(--text-muted);">—</span>'}</td>
+          <td style="text-align:right; font-weight:800; color:var(--text-main); white-space:nowrap;">${this.escapeHtml(this._kardexFormatQty(row.balanceQty, unitInfo.unit))}</td>
+          <td style="text-align:right; white-space:nowrap;">${this.formatCurrency(row.balanceAvgCost)}</td>
+          <td style="text-align:right; font-weight:700; white-space:nowrap;">${this.formatCurrency(row.balanceTotalValue)}</td>
+          <td style="text-align:right; white-space:nowrap;">${marginCell}</td>
+        </tr>`;
+    }).join('');
+
+    tbody.innerHTML = html;
+  }
+
+  onKardexSearchInput(query) {
+    this.populateKardexProductSelect(query);
+    this.renderKardexView(false);
+  }
+
+  onKardexFilterChange() {
+    const select = document.getElementById('kardex-product-select');
+    if (select) this.selectedKardexProductId = select.value;
+    this.renderKardexView(false);
+  }
+
+  clearKardexFilters() {
+    const searchEl = document.getElementById('kardex-search-input');
+    const typeEl = document.getElementById('kardex-type-filter');
+    const fromEl = document.getElementById('kardex-date-from');
+    const toEl = document.getElementById('kardex-date-to');
+    if (searchEl) searchEl.value = '';
+    if (typeEl) typeEl.value = 'all';
+    if (fromEl) fromEl.value = '';
+    if (toEl) toEl.value = '';
+    this.renderKardexView(true);
+    this.showToast('Filtros del Kardex restablecidos', 'info');
+  }
+
+  exportKardexExcel() {
+    const report = this.getKardexReportData();
+    const { product, unitInfo, openingBalance, rows, summary } = report;
+    if (!product) {
+      this.showToast('Selecciona un producto para exportar el Kardex.', 'warning');
+      return;
+    }
+
+    const storeName = this.data?.store?.branding?.appName || this.data?.store?.name || 'Mi Joyería';
+    const ex = v => this.escapeXml(v);
+    const periodText = (report.dateFrom || report.dateTo)
+      ? `${report.dateFrom || 'Inicio'} a ${report.dateTo || 'Hoy'}`
+      : 'Histórico completo';
+
+    let rowsXml = '';
+    if (openingBalance && report.typeFilter === 'all') {
+      rowsXml += `
+      <Row ss:Height="20">
+        <Cell ss:StyleID="CellCenter"><Data ss:Type="String">${ex(openingBalance.isoDate)}</Data></Cell>
+        <Cell ss:StyleID="CellLeftBold"><Data ss:Type="String">Saldo Anterior</Data></Cell>
+        <Cell ss:StyleID="CellLeft"><Data ss:Type="String">Saldo acumulado previo al período</Data></Cell>
+        <Cell ss:StyleID="CellGrams"><Data ss:Type="Number">0</Data></Cell>
+        <Cell ss:StyleID="CellCurrency"><Data ss:Type="Number">0</Data></Cell>
+        <Cell ss:StyleID="CellCurrency"><Data ss:Type="Number">0</Data></Cell>
+        <Cell ss:StyleID="CellGrams"><Data ss:Type="Number">0</Data></Cell>
+        <Cell ss:StyleID="CellCurrency"><Data ss:Type="Number">0</Data></Cell>
+        <Cell ss:StyleID="CellCurrency"><Data ss:Type="Number">0</Data></Cell>
+        <Cell ss:StyleID="CellGrams"><Data ss:Type="Number">${Number(openingBalance.balanceQty) || 0}</Data></Cell>
+        <Cell ss:StyleID="CellCurrency"><Data ss:Type="Number">${Math.round(openingBalance.balanceAvgCost || 0)}</Data></Cell>
+        <Cell ss:StyleID="CellCurrencyBold"><Data ss:Type="Number">${Math.round(openingBalance.balanceTotalValue || 0)}</Data></Cell>
+        <Cell ss:StyleID="CellCurrency"><Data ss:Type="Number">0</Data></Cell>
+      </Row>`;
+    }
+
+    rows.forEach(r => {
+      rowsXml += `
+      <Row ss:Height="20">
+        <Cell ss:StyleID="CellCenter"><Data ss:Type="String">${ex(`${r.displayDate}${r.displayTime ? ' ' + r.displayTime : ''}`)}</Data></Cell>
+        <Cell ss:StyleID="CellLeftBold"><Data ss:Type="String">${ex(r.movementLabel)}</Data></Cell>
+        <Cell ss:StyleID="CellLeft"><Data ss:Type="String">${ex(r.detail)}</Data></Cell>
+        <Cell ss:StyleID="${unitInfo.isPesaje ? 'CellGrams' : 'CellNumber'}"><Data ss:Type="Number">${Number(r.qtyIn) || 0}</Data></Cell>
+        <Cell ss:StyleID="CellCurrency"><Data ss:Type="Number">${Math.round(r.unitIn || 0)}</Data></Cell>
+        <Cell ss:StyleID="CellCurrency"><Data ss:Type="Number">${Math.round(r.totalIn || 0)}</Data></Cell>
+        <Cell ss:StyleID="${unitInfo.isPesaje ? 'CellGrams' : 'CellNumber'}"><Data ss:Type="Number">${Number(r.qtyOut) || 0}</Data></Cell>
+        <Cell ss:StyleID="CellCurrency"><Data ss:Type="Number">${Math.round(r.unitOut || 0)}</Data></Cell>
+        <Cell ss:StyleID="CellCurrency"><Data ss:Type="Number">${Math.round(r.totalOut || 0)}</Data></Cell>
+        <Cell ss:StyleID="${unitInfo.isPesaje ? 'CellGrams' : 'CellNumber'}"><Data ss:Type="Number">${Number(r.balanceQty) || 0}</Data></Cell>
+        <Cell ss:StyleID="CellCurrency"><Data ss:Type="Number">${Math.round(r.balanceAvgCost || 0)}</Data></Cell>
+        <Cell ss:StyleID="CellCurrencyBold"><Data ss:Type="Number">${Math.round(r.balanceTotalValue || 0)}</Data></Cell>
+        <Cell ss:StyleID="CellCurrency"><Data ss:Type="Number">${Math.round(r.margin || 0)}</Data></Cell>
+      </Row>`;
+    });
+
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<?mso-application progid="Excel.Sheet"?>
+<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet"
+ xmlns:o="urn:schemas-microsoft-com:office:office"
+ xmlns:x="urn:schemas-microsoft-com:office:excel"
+ xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">
+ <Styles>
+  <Style ss:ID="Default" ss:Name="Normal"><Alignment ss:Vertical="Center"/><Font ss:FontName="Calibri" ss:Size="10"/></Style>
+  <Style ss:ID="Title"><Font ss:FontName="Calibri" ss:Size="14" ss:Bold="1" ss:Color="#0F172A"/></Style>
+  <Style ss:ID="SubTitle"><Font ss:FontName="Calibri" ss:Size="10" ss:Color="#475569"/></Style>
+  <Style ss:ID="Header"><Font ss:FontName="Calibri" ss:Size="10" ss:Bold="1" ss:Color="#FFFFFF"/><Interior ss:Color="#0F172A" ss:Pattern="Solid"/><Alignment ss:Horizontal="Center" ss:Vertical="Center" ss:WrapText="1"/></Style>
+  <Style ss:ID="CellCenter"><Alignment ss:Horizontal="Center" ss:Vertical="Center"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E2E8F0"/></Borders></Style>
+  <Style ss:ID="CellLeft"><Alignment ss:Horizontal="Left" ss:Vertical="Center"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E2E8F0"/></Borders></Style>
+  <Style ss:ID="CellLeftBold"><Font ss:FontName="Calibri" ss:Size="10" ss:Bold="1"/><Alignment ss:Horizontal="Left" ss:Vertical="Center"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E2E8F0"/></Borders></Style>
+  <Style ss:ID="CellNumber"><NumberFormat ss:Format="#,##0.##"/><Alignment ss:Horizontal="Right" ss:Vertical="Center"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E2E8F0"/></Borders></Style>
+  <Style ss:ID="CellGrams"><NumberFormat ss:Format="#,##0.######"/><Alignment ss:Horizontal="Right" ss:Vertical="Center"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E2E8F0"/></Borders></Style>
+  <Style ss:ID="CellCurrency"><NumberFormat ss:Format="$ #,##0"/><Alignment ss:Horizontal="Right" ss:Vertical="Center"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E2E8F0"/></Borders></Style>
+  <Style ss:ID="CellCurrencyBold"><Font ss:FontName="Calibri" ss:Size="10" ss:Bold="1"/><NumberFormat ss:Format="$ #,##0"/><Alignment ss:Horizontal="Right" ss:Vertical="Center"/><Borders><Border ss:Position="Bottom" ss:LineStyle="Continuous" ss:Weight="1" ss:Color="#E2E8F0"/></Borders></Style>
+  <Style ss:ID="TotalRow"><Font ss:FontName="Calibri" ss:Size="10" ss:Bold="1" ss:Color="#0F172A"/><Interior ss:Color="#F1F5F9" ss:Pattern="Solid"/><NumberFormat ss:Format="$ #,##0"/><Alignment ss:Horizontal="Right" ss:Vertical="Center"/></Style>
+  <Style ss:ID="TotalQty"><Font ss:FontName="Calibri" ss:Size="10" ss:Bold="1" ss:Color="#0F172A"/><Interior ss:Color="#F1F5F9" ss:Pattern="Solid"/><NumberFormat ss:Format="#,##0.######"/><Alignment ss:Horizontal="Right" ss:Vertical="Center"/></Style>
+  <Style ss:ID="TotalLabel"><Font ss:FontName="Calibri" ss:Size="10" ss:Bold="1" ss:Color="#0F172A"/><Interior ss:Color="#F1F5F9" ss:Pattern="Solid"/><Alignment ss:Horizontal="Left" ss:Vertical="Center"/></Style>
+ </Styles>
+ <Worksheet ss:Name="Kardex">
+  <Table>
+   <Column ss:Width="115"/><Column ss:Width="125"/><Column ss:Width="240"/>
+   <Column ss:Width="75"/><Column ss:Width="95"/><Column ss:Width="105"/>
+   <Column ss:Width="75"/><Column ss:Width="95"/><Column ss:Width="105"/>
+   <Column ss:Width="75"/><Column ss:Width="95"/><Column ss:Width="110"/><Column ss:Width="100"/>
+   <Row ss:Height="24"><Cell ss:MergeAcross="12" ss:StyleID="Title"><Data ss:Type="String">${ex(storeName)} — KARDEX DE INVENTARIO</Data></Cell></Row>
+   <Row ss:Height="18"><Cell ss:MergeAcross="12" ss:StyleID="SubTitle"><Data ss:Type="String">Producto: [${ex(product.sku || product.id)}] ${ex(product.name)} | Categoría: ${ex(this.getInventoryCategoryLabel(product))} | Unidad: ${ex(unitInfo.unit)} | Período: ${ex(periodText)}</Data></Cell></Row>
+   <Row ss:Height="18"><Cell ss:MergeAcross="12" ss:StyleID="SubTitle"><Data ss:Type="String">Stock Actual Sistema: ${ex(this._kardexFormatQty(product.stock || 0, unitInfo.unit))} | Valor Inventario Actual: ${ex(this.formatCurrency(this.getProductTotalCost(product)))} | Margen Período: ${ex(this.formatCurrency(summary.marginTotal))}</Data></Cell></Row>
+   <Row ss:Height="8"/>
+   <Row ss:Height="24">
+    <Cell ss:StyleID="Header"><Data ss:Type="String">Fecha / Hora</Data></Cell>
+    <Cell ss:StyleID="Header"><Data ss:Type="String">Movimiento</Data></Cell>
+    <Cell ss:StyleID="Header"><Data ss:Type="String">Documento / Detalle</Data></Cell>
+    <Cell ss:StyleID="Header"><Data ss:Type="String">Entrada Cant. (${ex(unitInfo.unit)})</Data></Cell>
+    <Cell ss:StyleID="Header"><Data ss:Type="String">Entrada V. Unit.</Data></Cell>
+    <Cell ss:StyleID="Header"><Data ss:Type="String">Entrada V. Total</Data></Cell>
+    <Cell ss:StyleID="Header"><Data ss:Type="String">Salida Cant. (${ex(unitInfo.unit)})</Data></Cell>
+    <Cell ss:StyleID="Header"><Data ss:Type="String">Salida V. Unit.</Data></Cell>
+    <Cell ss:StyleID="Header"><Data ss:Type="String">Salida V. Total</Data></Cell>
+    <Cell ss:StyleID="Header"><Data ss:Type="String">Saldo Cant. (${ex(unitInfo.unit)})</Data></Cell>
+    <Cell ss:StyleID="Header"><Data ss:Type="String">Saldo V. Prom.</Data></Cell>
+    <Cell ss:StyleID="Header"><Data ss:Type="String">Saldo V. Total</Data></Cell>
+    <Cell ss:StyleID="Header"><Data ss:Type="String">Margen</Data></Cell>
+   </Row>
+   ${rowsXml}
+   <Row ss:Height="22">
+    <Cell ss:MergeAcross="2" ss:StyleID="TotalLabel"><Data ss:Type="String">TOTALES DEL PERÍODO (${rows.length} movimientos)</Data></Cell>
+    <Cell ss:StyleID="TotalQty"><Data ss:Type="Number">${summary.inQty}</Data></Cell>
+    <Cell ss:StyleID="TotalRow"><Data ss:Type="String">—</Data></Cell>
+    <Cell ss:StyleID="TotalRow"><Data ss:Type="Number">${summary.inValue}</Data></Cell>
+    <Cell ss:StyleID="TotalQty"><Data ss:Type="Number">${summary.outQty}</Data></Cell>
+    <Cell ss:StyleID="TotalRow"><Data ss:Type="String">—</Data></Cell>
+    <Cell ss:StyleID="TotalRow"><Data ss:Type="Number">${summary.outValue}</Data></Cell>
+    <Cell ss:StyleID="TotalQty"><Data ss:Type="Number">${Number(product.stock) || 0}</Data></Cell>
+    <Cell ss:StyleID="TotalRow"><Data ss:Type="String">—</Data></Cell>
+    <Cell ss:StyleID="TotalRow"><Data ss:Type="Number">${Math.round(this.getProductTotalCost(product))}</Data></Cell>
+    <Cell ss:StyleID="TotalRow"><Data ss:Type="Number">${summary.marginTotal}</Data></Cell>
+   </Row>
+  </Table>
+ </Worksheet>
+</Workbook>`;
+
+    const safeSku = String(product.sku || product.id || 'Producto').replace(/[^a-zA-Z0-9_-]/g, '_');
+    this._downloadExcelWorkbook(xml, `Kardex_${safeSku}`);
+    this.showToast(`Kardex de ${product.name || safeSku} exportado a Excel`, 'success');
+  }
+
+  printKardexReport() {
+    const report = this.getKardexReportData();
+    const { product, unitInfo, openingBalance, rows, summary } = report;
+    if (!product) {
+      this.showToast('Selecciona un producto para imprimir el Kardex.', 'warning');
+      return;
+    }
+
+    const storeName = this.data?.store?.branding?.appName || this.data?.store?.name || 'Mi Joyería';
+    const periodText = (report.dateFrom || report.dateTo)
+      ? `${report.dateFrom || 'Inicio'} al ${report.dateTo || 'Hoy'}`
+      : 'Todo el historial';
+
+    const rowsHtml = [
+      ...(openingBalance && report.typeFilter === 'all' ? [`
+        <tr style="background:#f8fafc;">
+          <td>${this.escapeHtml(openingBalance.isoDate)}</td>
+          <td><strong>Saldo Anterior</strong></td>
+          <td>Acumulado previo al período</td>
+          <td class="num">—</td><td class="num">—</td><td class="num">—</td>
+          <td class="num">—</td><td class="num">—</td><td class="num">—</td>
+          <td class="num"><strong>${this.escapeHtml(this._kardexFormatQty(openingBalance.balanceQty, unitInfo.unit))}</strong></td>
+          <td class="num">${this.escapeHtml(this.formatCurrency(openingBalance.balanceAvgCost))}</td>
+          <td class="num"><strong>${this.escapeHtml(this.formatCurrency(openingBalance.balanceTotalValue))}</strong></td>
+          <td class="num">—</td>
+        </tr>`] : []),
+      ...rows.map(r => `
+        <tr>
+          <td>${this.escapeHtml(r.displayDate)}<br><small>${this.escapeHtml(r.displayTime || '')}</small></td>
+          <td><strong>${this.escapeHtml(r.movementLabel)}</strong></td>
+          <td>${this.escapeHtml(r.detail)}</td>
+          <td class="num">${r.qtyIn > 0 ? this.escapeHtml(this._kardexFormatQty(r.qtyIn, unitInfo.unit)) : '—'}</td>
+          <td class="num">${r.qtyIn > 0 ? this.escapeHtml(this.formatCurrency(r.unitIn)) : '—'}</td>
+          <td class="num">${r.qtyIn > 0 ? this.escapeHtml(this.formatCurrency(r.totalIn)) : '—'}</td>
+          <td class="num">${r.qtyOut > 0 ? this.escapeHtml(this._kardexFormatQty(r.qtyOut, unitInfo.unit)) : '—'}</td>
+          <td class="num">${r.qtyOut > 0 ? this.escapeHtml(this.formatCurrency(r.unitOut)) : '—'}</td>
+          <td class="num">${r.qtyOut > 0 ? this.escapeHtml(this.formatCurrency(r.totalOut)) : '—'}</td>
+          <td class="num"><strong>${this.escapeHtml(this._kardexFormatQty(r.balanceQty, unitInfo.unit))}</strong></td>
+          <td class="num">${this.escapeHtml(this.formatCurrency(r.balanceAvgCost))}</td>
+          <td class="num"><strong>${this.escapeHtml(this.formatCurrency(r.balanceTotalValue))}</strong></td>
+          <td class="num">${r.margin !== null && r.margin !== undefined ? this.escapeHtml(this.formatCurrency(r.margin)) : '—'}</td>
+        </tr>`)
+    ].join('');
+
+    const htmlDoc = `<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Kardex ${this.escapeHtml(product.sku || product.id)}</title>
+      <style>
+        @page { size: landscape; margin: 10mm; }
+        body { font-family: Arial, sans-serif; color: #0f172a; font-size: 11px; margin: 0; }
+        h1 { font-size: 16px; margin: 0 0 4px; }
+        .meta { color: #475569; margin-bottom: 10px; font-size: 11px; }
+        .kpis { display: flex; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+        .kpi { border: 1px solid #cbd5e1; border-radius: 6px; padding: 6px 10px; min-width: 140px; }
+        .kpi small { display: block; color: #64748b; font-size: 10px; }
+        .kpi strong { font-size: 12px; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { border: 1px solid #cbd5e1; padding: 4px 6px; vertical-align: top; }
+        th { background: #0f172a; color: #fff; font-size: 10px; text-align: left; }
+        .num { text-align: right; white-space: nowrap; }
+      </style></head><body>
+      <h1>${this.escapeHtml(storeName)} — Kardex de Inventario</h1>
+      <div class="meta"><strong>Producto:</strong> [${this.escapeHtml(product.sku || product.id)}] ${this.escapeHtml(product.name)} · <strong>Categoría:</strong> ${this.escapeHtml(this.getInventoryCategoryLabel(product))} · <strong>Período:</strong> ${this.escapeHtml(periodText)}</div>
+      <div class="kpis">
+        <div class="kpi"><small>Stock Actual</small><strong>${this.escapeHtml(this._kardexFormatQty(product.stock || 0, unitInfo.unit))}</strong></div>
+        <div class="kpi"><small>Entradas</small><strong>+${this.escapeHtml(this._kardexFormatQty(summary.inQty, unitInfo.unit))} (${this.escapeHtml(this.formatCurrency(summary.inValue))})</strong></div>
+        <div class="kpi"><small>Salidas</small><strong>-${this.escapeHtml(this._kardexFormatQty(summary.outQty, unitInfo.unit))} (${this.escapeHtml(this.formatCurrency(summary.outValue))})</strong></div>
+        <div class="kpi"><small>Valor Saldo Actual</small><strong>${this.escapeHtml(this.formatCurrency(this.getProductTotalCost(product)))}</strong></div>
+        <div class="kpi"><small>Margen Bruto</small><strong>${this.escapeHtml(this.formatCurrency(summary.marginTotal))} (${summary.marginPct}%)</strong></div>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Fecha / Hora</th><th>Movimiento</th><th>Documento / Detalle</th>
+            <th class="num">Ent. Cant</th><th class="num">Ent. V.U</th><th class="num">Ent. Total</th>
+            <th class="num">Sal. Cant</th><th class="num">Sal. V.U</th><th class="num">Sal. Total</th>
+            <th class="num">Saldo Cant</th><th class="num">Saldo Prom</th><th class="num">Saldo Total</th>
+            <th class="num">Margen</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml || '<tr><td colspan="13" style="text-align:center;padding:16px;">Sin movimientos en el período</td></tr>'}</tbody>
+      </table>
+    </body></html>`;
+
+    let iframe = document.getElementById('kardex-print-iframe');
+    if (!iframe) {
+      iframe = document.createElement('iframe');
+      iframe.id = 'kardex-print-iframe';
+      iframe.style.position = 'fixed';
+      iframe.style.width = '0';
+      iframe.style.height = '0';
+      iframe.style.border = '0';
+      iframe.style.opacity = '0';
+      document.body.appendChild(iframe);
+    }
+    const doc = iframe.contentWindow?.document || iframe.contentDocument;
+    if (!doc) {
+      window.print();
+      return;
+    }
+    doc.open();
+    doc.write(htmlDoc);
+    doc.close();
+    try {
+      iframe.contentWindow.focus();
+      iframe.contentWindow.print();
+    } catch (_) {
+      window.print();
+    }
+  }
+
+  onWorkHoursIconClick(event) {
+    event?.stopPropagation?.();
+    const btn = document.getElementById('header-work-hours-btn');
+    const existing = document.getElementById('work-hours-popover');
+    if (existing) {
+      existing.remove();
+      return;
+    }
+
+    const now = new Date();
+    const day = now.getDay(); // 0 = Sun
+    const minutes = now.getHours() * 60 + now.getMinutes();
+    const openMin = 8 * 60;
+    const closeMin = 19 * 60;
+    const isBusinessHours = day >= 1 && day <= 6 && minutes >= openMin && minutes < closeMin;
+
+    if (btn) {
+      btn.classList.toggle('is-open', isBusinessHours);
+      btn.classList.toggle('is-closed', !isBusinessHours);
+      btn.classList.remove('is-popping');
+      void btn.offsetWidth;
+      btn.classList.add('is-popping');
+      const sun = document.getElementById('work-hours-sun-icon');
+      const moon = document.getElementById('work-hours-moon-icon');
+      const pillText = document.getElementById('work-hours-pill-text');
+      if (sun) sun.classList.toggle('hidden', !isBusinessHours);
+      if (moon) moon.classList.toggle('hidden', isBusinessHours);
+      if (pillText) pillText.textContent = isBusinessHours ? 'En horario' : 'Fuera de horario';
+      btn.title = isBusinessHours ? 'En horario laboral' : 'Fuera del horario laboral';
+    }
+
+    const shiftStatus = this.data?.cashShiftLog?.status || 'Cerrado';
+    const timeStr = now.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+    const pop = document.createElement('div');
+    pop.id = 'work-hours-popover';
+    pop.className = 'work-hours-popover';
+    pop.innerHTML = `
+      <div class="work-hours-popover-title">
+        <span class="work-hours-popover-dot" style="background:${isBusinessHours ? '#10B981' : '#38BDF8'};"></span>
+        <span>${isBusinessHours ? 'Horario Laboral Activo' : 'Fuera de Horario Laboral'}</span>
+      </div>
+      <div class="work-hours-popover-sub">
+        Hora local: <strong>${this.escapeHtml(timeStr)}</strong><br>
+        Horario tienda: Lun–Sáb 8:00 a. m. – 7:00 p. m.<br>
+        Estado de caja: <strong>${this.escapeHtml(shiftStatus)}</strong>
+      </div>
+    `;
+
+    document.body.appendChild(pop);
+    if (btn?.getBoundingClientRect) {
+      const rect = btn.getBoundingClientRect();
+      const top = Math.min(window.innerHeight - 130, rect.bottom + 8);
+      const left = Math.max(12, Math.min(window.innerWidth - 260, rect.right - 235));
+      pop.style.top = `${top}px`;
+      pop.style.left = `${left}px`;
+    }
+
+    const dismiss = (ev) => {
+      if (ev?.type === 'keydown' && ev.key !== 'Escape') return;
+      if (ev?.type === 'click' && (pop.contains(ev.target) || btn?.contains(ev.target))) return;
+      pop.remove();
+      document.removeEventListener('click', dismiss);
+      document.removeEventListener('keydown', dismiss);
+    };
+    setTimeout(() => {
+      document.addEventListener('click', dismiss);
+      document.addEventListener('keydown', dismiss);
+    }, 0);
+  }
+
+  _setProductImagePreview(prefix, url = '') {
+    const cleanUrl = String(url || '').trim();
+    const urlInput = document.getElementById(`${prefix}-prod-image-url`);
+    const preview = document.getElementById(`${prefix}-prod-image-preview`);
+    const clearBtn = document.getElementById(`${prefix}-prod-image-clear`);
+    const statusEl = document.getElementById(`${prefix}-prod-image-status`);
+    if (urlInput) urlInput.value = cleanUrl;
+    if (preview) {
+      preview.src = cleanUrl || '';
+      preview.style.display = cleanUrl ? 'inline-block' : 'none';
+    }
+    if (clearBtn) clearBtn.style.display = cleanUrl ? 'inline-flex' : 'none';
+    if (statusEl) statusEl.textContent = cleanUrl ? 'Foto lista' : '';
+  }
+
+  clearProductImage(prefix = 'new') {
+    const fileInput = document.getElementById(`${prefix}-prod-image-file`);
+    if (fileInput) fileInput.value = '';
+    this._setProductImagePreview(prefix, '');
+  }
+
+  async handleProductImagePicked(prefix = 'new', input = null) {
+    const file = input?.files?.[0];
+    if (!file) return;
+
+    const mime = String(file.type || '').toLowerCase();
+    if (!/^image\/(jpeg|jpg|png|webp)$/.test(mime)) {
+      this.showToast('Formato inválido. Usa una imagen JPG, PNG o WEBP.', 'warning');
+      this.clearProductImage(prefix);
+      return;
+    }
+    if (file.size > 2.5 * 1024 * 1024) {
+      this.showToast('La imagen supera el límite de 2.5 MB.', 'warning');
+      this.clearProductImage(prefix);
+      return;
+    }
+
+    const statusEl = document.getElementById(`${prefix}-prod-image-status`);
+    const preview = document.getElementById(`${prefix}-prod-image-preview`);
+    const clearBtn = document.getElementById(`${prefix}-prod-image-clear`);
+
+    let dataUrl = '';
+    try {
+      dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('No se pudo leer la imagen seleccionada.'));
+        reader.readAsDataURL(file);
+      });
+    } catch (err) {
+      this.showToast(err.message || 'Error leyendo la imagen.', 'danger');
+      return;
+    }
+
+    if (preview) {
+      preview.src = dataUrl;
+      preview.style.display = 'inline-block';
+    }
+    if (clearBtn) clearBtn.style.display = 'inline-flex';
+    if (statusEl) statusEl.textContent = 'Subiendo foto...';
+
+    try {
+      const res = await fetch('/api/media/upload-image', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Nexus-Client': 'stabilized-v1' },
+        body: JSON.stringify({ dataBase64: dataUrl, mimeType: mime, folder: 'nexus-jewelry/products' }),
+        signal: AbortSignal.timeout(30000)
+      });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok || !body?.url) {
+        throw new Error(body?.error || 'No se pudo subir la imagen al servidor.');
+      }
+      this._setProductImagePreview(prefix, body.url);
+      this.showToast('Foto de producto cargada correctamente', 'success');
+    } catch (err) {
+      if (statusEl) statusEl.textContent = err.message || 'Error subiendo imagen';
+      this.showToast(err.message || 'No se pudo subir la imagen del producto.', 'warning');
     }
   }
 }

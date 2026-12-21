@@ -4813,18 +4813,6 @@
             </div>
           </div>
 
-          <div class="form-group" style="margin-top:0.5rem;">
-            <label class="form-label">Foto de la joya (opcional · para POS y Bot IA)</label>
-            <input type="hidden" id="new-prod-image-url">
-            <input type="file" id="new-prod-image-file" accept="image/jpeg,image/png,image/webp" hidden onchange="app.handleProductImagePicked('new', this)">
-            <div style="display:flex; align-items:center; gap:0.65rem; flex-wrap:wrap;">
-              <img id="new-prod-image-preview" src="" alt="Foto joya" style="display:none; width:54px; height:54px; object-fit:cover; border-radius:8px; border:1px solid var(--border-color);">
-              <button type="button" class="btn btn-secondary text-xs" onclick="document.getElementById('new-prod-image-file').click()">📷 Subir foto</button>
-              <button type="button" id="new-prod-image-clear" class="btn btn-secondary text-xs" style="display:none;" onclick="app.clearProductImage('new')">Quitar</button>
-              <span id="new-prod-image-status" style="font-size:0.75rem; color:var(--text-muted);"></span>
-            </div>
-          </div>
-
           <div class="form-group" style="display:flex; align-items:center; gap:0.5rem; margin-top:0.5rem;">
             <input type="checkbox" id="new-prod-active" checked style="width:18px; height:18px; cursor:pointer;">
             <label for="new-prod-active" style="font-weight:600; font-size:0.9rem; cursor:pointer;">Activo</label>
@@ -5355,18 +5343,6 @@
                 </span>
                 <div style="font-size:0.68rem; color:var(--text-muted); margin-top:2px;">Stock × Costo base</div>
               </div>
-            </div>
-          </div>
-
-          <div class="form-group" style="margin-top:0.5rem;">
-            <label class="form-label">Foto de la joya (opcional · para POS y Bot IA)</label>
-            <input type="hidden" id="edit-prod-image-url">
-            <input type="file" id="edit-prod-image-file" accept="image/jpeg,image/png,image/webp" hidden onchange="app.handleProductImagePicked('edit', this)">
-            <div style="display:flex; align-items:center; gap:0.65rem; flex-wrap:wrap;">
-              <img id="edit-prod-image-preview" src="" alt="Foto joya" style="display:none; width:54px; height:54px; object-fit:cover; border-radius:8px; border:1px solid var(--border-color);">
-              <button type="button" class="btn btn-secondary text-xs" onclick="document.getElementById('edit-prod-image-file').click()">📷 Subir foto</button>
-              <button type="button" id="edit-prod-image-clear" class="btn btn-secondary text-xs" style="display:none;" onclick="app.clearProductImage('edit')">Quitar</button>
-              <span id="edit-prod-image-status" style="font-size:0.75rem; color:var(--text-muted);"></span>
             </div>
           </div>
 

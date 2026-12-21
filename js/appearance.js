@@ -11,9 +11,26 @@
     const message=document.getElementById('appearance-status');
     if(message)message.textContent=status||'Diseño actual: '+(choice==='glass'?'Glass':'Clásico')+'. Se guarda solo en este navegador.';
   }
+  function revealGlassWhenReady(links) {
+    const done = () => root.classList.remove('glass-booting');
+    if (choice !== 'glass' || !links.length) { done(); return; }
+    let pending = 0;
+    const check = () => { if (pending <= 0) done(); };
+    links.forEach(link => {
+      if (link.sheet) return;
+      pending += 1;
+      const finish = () => { pending -= 1; check(); };
+      link.addEventListener('load', finish, { once: true });
+      link.addEventListener('error', finish, { once: true });
+    });
+    check();
+    setTimeout(done, 450);
+  }
   function apply(value,persist=false){
     const previous=choice;choice=valid(value);root.setAttribute('data-appearance',choice);
-    document.querySelectorAll('link[data-appearance="glass"]').forEach(link=>{const media=choice==='glass'?'screen':'not all';if(link.media!==media)link.media=media;});
+    const glassLinks=[...document.querySelectorAll('link[data-appearance="glass"]')];
+    glassLinks.forEach(link=>{const media=choice==='glass'?'screen':'not all';if(link.media!==media)link.media=media;});
+    revealGlassWhenReady(glassLinks);
     const icon=document.querySelector('link[rel="icon"]');if(icon)icon.href=choice==='glass'?'/icons/glass-diamond.svg':classicIcon;
     if(persist){
       try{localStorage.setItem(key,choice);status='Diseño '+(choice==='glass'?'Glass':'Clásico')+' activado en este navegador.';}
