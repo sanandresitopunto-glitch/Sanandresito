@@ -13989,10 +13989,16 @@ class NexusApp {
     const textEl = document.getElementById('header-cash-text');
     const dotEl = document.getElementById('header-cash-dot');
     const pillEl = document.getElementById('header-cash-status-pill');
+    const capsuleEl = document.getElementById('header-status-capsule');
+    if (typeof this.updateWorkHoursIndicator === 'function') this.updateWorkHoursIndicator(false);
     if (!textEl || !dotEl) return;
 
     const shift = this.data.cashShiftLog || { status: 'Cerrado' };
     const isOpen = shift.status === 'Abierto';
+    if (capsuleEl) {
+      capsuleEl.classList.toggle('is-open', isOpen);
+      capsuleEl.classList.toggle('is-closed', !isOpen);
+    }
 
     if (isOpen) {
       const liveTotals = this.calculateShiftTotals();
@@ -30634,28 +30640,21 @@ class NexusApp {
     }
   }
 
-  onWorkHoursIconClick(event) {
-    event?.stopPropagation?.();
+  updateWorkHoursIndicator(animate = false) {
     const btn = document.getElementById('header-work-hours-btn');
-    const existing = document.getElementById('work-hours-popover');
-    if (existing) {
-      existing.remove();
-      return;
-    }
-
     const now = new Date();
     const day = now.getDay(); // 0 = Sun
     const minutes = now.getHours() * 60 + now.getMinutes();
-    const openMin = 8 * 60;
-    const closeMin = 19 * 60;
-    const isBusinessHours = day >= 1 && day <= 6 && minutes >= openMin && minutes < closeMin;
+    const isBusinessHours = day >= 1 && day <= 6 && minutes >= (8 * 60) && minutes < (19 * 60);
 
     if (btn) {
       btn.classList.toggle('is-open', isBusinessHours);
       btn.classList.toggle('is-closed', !isBusinessHours);
-      btn.classList.remove('is-popping');
-      void btn.offsetWidth;
-      btn.classList.add('is-popping');
+      if (animate) {
+        btn.classList.remove('is-popping');
+        void btn.offsetWidth;
+        btn.classList.add('is-popping');
+      }
       const sun = document.getElementById('work-hours-sun-icon');
       const moon = document.getElementById('work-hours-moon-icon');
       const pillText = document.getElementById('work-hours-pill-text');
@@ -30663,7 +30662,19 @@ class NexusApp {
       if (moon) moon.classList.toggle('hidden', isBusinessHours);
       if (pillText) pillText.textContent = isBusinessHours ? 'En horario' : 'Fuera de horario';
       btn.title = isBusinessHours ? 'En horario laboral' : 'Fuera del horario laboral';
+      btn.setAttribute('aria-label', btn.title);
     }
+    return { now, isBusinessHours, btn };
+  }
+
+  onWorkHoursIconClick(event) {
+    event?.stopPropagation?.();
+    const existing = document.getElementById('work-hours-popover');
+    if (existing) {
+      existing.remove();
+      return;
+    }
+    const { now, isBusinessHours, btn } = this.updateWorkHoursIndicator(true);
 
     const shiftStatus = this.data?.cashShiftLog?.status || 'Cerrado';
     const timeStr = now.toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
