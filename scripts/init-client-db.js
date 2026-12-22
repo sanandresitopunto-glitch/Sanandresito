@@ -84,7 +84,7 @@ async function main() {
     key: { type: String, default: 'main_store', unique: true },
     content: mongoose.Schema.Types.Mixed
   }, { timestamps: true, minimize: false });
-  const DataModel = mongoose.models.Data || mongoose.model('Data', DataSchema);
+  const DataModel = mongoose.models.NexusData || mongoose.model('NexusData', DataSchema);
 
   const existing = await DataModel.findOne({ key: 'main_store' }).lean();
   if (existing && !force) {
